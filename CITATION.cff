@@ -1,0 +1,40 @@
+cff-version: 1.2.0
+message: "If you use this software or the accompanying preprint, please cite it as below."
+title: "SculptAttention: Training-Free Sparse Attention via Geometric Selection, Stochastic Expansion, and Structural Linking"
+version: 0.1.0
+date-released: 2026-12-03
+type: software
+status: preprint
+authors:
+  - family-names: Alasmari
+    given-names: Fahad
+    affiliation: "Independent Researcher"
+license: Apache-2.0
+doi: 10.5281/zenodo.24794082
+identifiers:
+  - type: doi
+    value: 10.5281/zenodo.24794082
+    description: "Preprint v0.1.0 on Zenodo"
+  - type: doi
+    value: 10.5281/zenodo.24794081
+    description: "Concept DOI, all versions"
+repository-code: "https://github.com/fsn007fsn007/sculptattention"
+abstract: "Training-free sparse attention for the prefill of long prompts. One rule for every sparse layer; decode stays dense. Preprint (technical report), version v0.1.0, not peer reviewed."
+keywords:
+  - sparse attention
+  - long context
+  - prefill
+preferred-citation:
+  type: article
+  title: "SculptAttention: Training-Free Sparse Attention via Geometric Selection, Stochastic Expansion, and Structural Linking"
+  authors:
+    - family-names: Alasmari
+      given-names: Fahad
+      affiliation: "Independent Researcher"
+  year: 2026
+  month: 12
+  publisher:
+    name: Zenodo
+  doi: 10.5281/zenodo.24794082
+  url: "https://doi.org/10.5281/zenodo.24794082"
+  status: preprint

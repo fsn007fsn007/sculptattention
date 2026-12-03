@@ -1,0 +1,1879 @@
+\section{Extended introduction and claims table}
+
+Long prompts are now routine: retrieval pipelines, code bases, long documents and agent histories fill
+context windows of hundreds of thousands of tokens. For such prompts the user waits mostly for the
+prefill phase, and inside prefill the cost of global attention grows with the square of the prompt
+length. Sparse attention at prefill time, where each query reads only part of the earlier keys, is
+therefore an attractive way to shorten the time to first token (TTFT) without retraining the model (we approximate TTFT by prefill time; see Appendix~\ref{sec:setup}).
+
+Existing training-free methods differ in how they decide what to read. Some assign a sparsity pattern
+per head from an offline search~\cite{minference}; some estimate attention on the fly and choose a
+pattern or a budget per head and per input~\cite{flexprefill,sampleattention,xattention}; some train a
+small gate~\cite{seerattention}; and recent work moves the selection into a dedicated attention
+kernel~\cite{bfla}. We set ourselves a narrower engineering target:
+\begin{enumerate}
+  \item \textbf{One shared rule for all eligible global-attention layers of the evaluated models.} No per-layer or per-head pattern, no per-model or per-task
+        calibration (the constants were chosen once, on the development suite), no trained component.
+  \item \textbf{No custom attention kernel.} The selected keys are read exactly by an attention kernel that already
+        exists in the serving stack.
+  \item \textbf{Quality close to dense attention on retrieval-heavy long-context tasks,} including
+        tasks whose answer has several parts.
+  \item \textbf{Speed that grows with length,} because very long prompts are where prefill time matters most.
+\end{enumerate}
+
+\method{} is the result of an iterative, failure-driven process. Starting from geometric selection, we added
+expansion and linking in response to failure modes observed on the development suite, each time choosing the smallest
+component that recovered the lost cases without sacrificing the speed gains (Appendix~\ref{sec:ablation}). A later ablation on a separate set of
+cases on Llama did not establish that each component adds quality individually
+(Appendix~\ref{sec:ablate-llama}); equal-density tests report intervals that exclude zero for two
+components in specific settings, on small samples (Appendix~\ref{sec:ablate-eq}).
+
+\paragraph{Contributions.}
+None of the five key sets is new in isolation: dense header and local window follow attention-sink and
+sliding-window patterns~\cite{streamingllm,longformer}; scoring keys by their distance from a key mean is a published
+eviction rule~\cite{manifoldkv,keydiff,l2norm}, and we do not claim the rule itself; random attention patterns are known from trained sparse transformers~\cite{bigbird};
+and exploiting exact repetition has precedents in copy-based decoding~\cite{llma,promptlookup} and in the
+induction-head literature~\cite{inductionheads}. We make three contributions, with different strengths.
+(i) \emph{Design:} a training-free \emph{prefill} rule that selects, per
+query tile, a fixed share of pages by an existing query-independent key-geometry score (used here as a read selector, without eviction), a stochastic (random-unit) expansion and
+token-id links, a combination we did not find in the work we surveyed (Appendix~\ref{sec:related-x}).
+(ii) \emph{Engineering:} one shared set of hyperparameters, identical in all eligible global-attention layers of the three models, executed through an unmodified
+paged attention call, without requiring a custom attention kernel.
+(iii) \emph{Measurement:} whole-model quality and prefill-time measurements on three architectures, including
+a model in which every layer is made sparse, and a same-harness comparison with one recent method, reported together with the
+cases that fail.
+Table~\ref{tab:novelty} gives the evidence for these claims in five rows; Appendix~\ref{sec:limits-x} states the scope of the evidence.
+
+\begin{table}[htbp]
+\centering\footnotesize
+\caption{Claims, novelty type, closest prior work, difference and status of the evidence. ``Not shown'' means our
+experiments do not establish the claim; novelty type: \emph{new use} = known idea applied to a different place or
+purpose; \emph{combination} = known parts assembled; \emph{evidence} = measurement only.}
+\label{tab:novelty}
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{2.4cm}>{\raggedright\arraybackslash}p{1.9cm}>{\raggedright\arraybackslash}p{2.5cm}>{\raggedright\arraybackslash}p{3.8cm}>{\raggedright\arraybackslash}p{3.8cm}@{}}
+\toprule
+Claim & Type & Closest prior work & What is different & Evidence status\\
+\midrule
+(1) Use of a known query-independent score (distance from the segment mean) as a per-segment read selector in sparse prefill, one hot page per segment
+ & new use
+ & ManifoldKV, windowed variant~\cite{manifoldkv} (Euclidean distance from a local 4K-window key mean, for KV-cache eviction); KeyDiff~\cite{keydiff}; L2-norm eviction~\cite{l2norm}
+ & The scoring rule itself is not new: it is essentially that of windowed ManifoldKV. What is ours is its use as a query-independent per-segment selector inside sparse prefill, without eviction, together with the other four key sets: no key is discarded, and the 128 chosen keys (about 3\,\%) are packed into one page.
+ & Quality: tie with random keys on 20 Llama cases; random scores 2.5 points lower on 20 new Qwen 524K multi-value cases (CI $[-4.5,-0.5]$, sign test $p=0.065$). \textbf{Partly shown}: one task, one model.\\
+\addlinespace
+(2) Stochastic expansion (random units) with query-scored pages
+ & new use
+ & Random attention in BigBird~\cite{bigbird}; query-aware page scoring in Quest~\cite{quest}
+ & Randomness is over \emph{which units} also get query-scored pages (a fixed, seeded draw), added at inference to an
+   existing model with no training; the scored pages are chosen by a cheap representative-vector score.
+ & Added after a dev-suite failure. Value \textbf{not shown} on fresh cases; alternatives to the 50\,\% draw not yet run.\\
+\addlinespace
+(3) Token-id $n$-gram links at tile level
+ & new use
+ & Prompt-lookup and reference-based decoding~\cite{promptlookup,llma}; induction heads~\cite{inductionheads}
+ & The same exact-match idea selects \emph{prefill key pages}: 6-grams over token ids, a cap on earlier occurrences,
+   rarity ordering. The rule does not propose tokens for speculative decoding and uses no attention scores.
+ & Helps multi-value cases on the dev suite. Linking improved scores on the selected Qwen cases (interval excludes zero; exact sign test $p=0.0625$); inconclusive on Llama ($n=7$). \textbf{Partly shown.}\\
+\addlinespace
+(4) The combination, one shared set of hyperparameters, no custom attention kernel
+ & combination
+ & MInference~\cite{minference}, FlexPrefill~\cite{flexprefill}, XAttention~\cite{xattention}, BFLA~\cite{bfla}
+ & No per-head pattern search, no per-input budget, no gate; reads through an unmodified paged call~\cite{fa3}. Not
+   claimed: faster than a kernel-level method.
+ & Measured against BFLA (same harness); the other three (MInference, FlexPrefill, XAttention) \textbf{not run}.\\
+\addlinespace
+(5) Whole-model measurements, including an all-sparse model
+ & evidence
+ & Reported prefill results of the methods above, mostly on other models and benchmarks
+ & Three architectures, fixed case lists, intervals for every reported statistical comparison, losses listed.
+ & Measured; non-inferior to dense at the 5\,\% margin on Qwen3.8-27B 32K--128K (312 cases); no substantial score degradation observed in the 30 single-sample comparisons of the pooled Inkling-2-Mini set (non-inferiority not claimed); inconclusive on the fresh Llama-3.1-8B-Instruct and Qwen 524K sets.\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{What we do not claim.} The statement in Section~\ref{sec:intro} of Part I applies unchanged; Appendix~\ref{sec:limits-x} states the scope of the evidence.
+
+\section{Method: complete specification, derivations and cost analysis}
+\label{sec:method}
+
+\subsection{Setting and units}
+
+\method{} changes only the global causal attention layers during prefill. The key--value cache is viewed
+in \emph{pages} of $B=128$ tokens, and $G=32$ consecutive pages form a \emph{segment} (4,096 tokens).
+Query rows are processed in \emph{tiles} of 128 rows. A \emph{unit} is one tile of one key--value head
+(with grouped-query attention, the query heads that share a key--value head form one unit).
+Tile $t$ covers rows $128t$ to $128t+127$. A unit is \emph{eligible} for expansion if at least one packed segment (Appendix~\ref{sec:geom}) lies between the header and its local window.
+
+Every unit reads the union of the five key sets in Table~\ref{tab:components-x}, and reads them
+\emph{exactly}: within the selected set, the result is ordinary softmax attention. The selection rule is
+written out as pseudocode in Appendix~\ref{app:algorithms}. The following use dense attention:
+\begin{itemize}
+  \item calls shorter than 4,096 query rows (so prompts shorter than 4,096 tokens, and a short final
+        prefill chunk of a long prompt), and calls whose context offset is not a multiple of 128 rows;
+  \item the last 2,048 rows of the prompt (the ``dense tail'': dense attention over all earlier keys), which produce the states the first
+        generated token depends on most directly. The sparse rows end on a tile boundary, so the dense tail
+        is rounded up to a tile boundary: it is between 2,048 and 2,175 rows long, and it contains a partial
+        last tile only when the prompt length is not a multiple of 128;
+  \item the attention of all decoding steps (the decoding attention mechanism is dense and unmodified).
+\end{itemize}
+
+\begin{table}[htbp]
+\centering
+\small
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{3.1cm}>{\raggedright\arraybackslash}p{8.2cm}>{\raggedright\arraybackslash}p{3.2cm}@{}}
+\toprule
+Component & What a unit reads & Constants \\
+\midrule
+Header & The first segment of the prompt, in full. & 32 pages \\
+\textbf{Geometric selection} & For every earlier complete segment, its 128 ``hot'' keys: the keys with the
+largest Euclidean distance from the mean key of the segment (the scoring rule of windowed ManifoldKV~\cite{manifoldkv}; Appendix~\ref{sec:related-x}). Query-independent; computed once per segment, per
+layer and per key--value head. & 128 of 4,096 keys per segment \\
+Local window & All pages from the start of the window, page $L_t=32\lfloor \max(0,t-8)/32\rfloor$, up to and including the diagonal page. & 9 to 40 pages for $t\ge8$ (8 to 39 before the diagonal); all pages up to the diagonal for $t<8$ \\
+\textbf{Stochastic expansion} & A randomly selected half of the eligible tile--KV-head units also read their best packed pages by a cheap
+query--key page score, at most $\mathrm{round}(0.06\,(t+1))$ pages (about 6\,\% of the $t+1$ causal pages of the tile). & fraction 0.5, budget 0.06 \\
+\textbf{Structural linking} & Packed pages that hold the last token of earlier occurrences of rare token 6-grams that occur again in
+the tile's own rows. Query-independent; uses token ids only. & $n=6$, at most 4 earlier occurrences ($R_{\max}$), budget 0.03 (at least 8 pages) \\
+\bottomrule
+\end{tabular}
+\caption{The five key sets of \methodv. The constants are the same for every global-attention layer and every model in this report.
+Expansion and link pages are unioned. For tiles with $t\ge 266$ they add at most about 9\,\% of the causal pages of the tile (0.06 + 0.03),
+fewer after duplicates are removed; for earlier tiles the 8-page minimum of the link budget exceeds 3\,\% of the causal pages, so the 9\,\% cap does not hold there. ``Pages'' chosen by expansion and linking are packed pages (Appendix~\ref{sec:geom}).}
+\label{tab:components-x}
+\end{table}
+
+The structure of \methodv{} in one global-attention layer (five key sets merged into one page table, one paged attention call, dense tail) is shown in Figure~\ref{fig:arch} of Part I and is not repeated here.
+
+\subsection{Geometric selection}
+\label{sec:geom}
+
+For each layer, each key--value head and each complete segment $s$ with keys $k_1,\dots,k_{4096}$, let
+$\mu_s$ be the mean key. The hot keys of the segment are the 128 keys with the largest
+$\lVert k_i-\mu_s\rVert_2$. This is the scoring rule of windowed ManifoldKV~\cite{manifoldkv}, applied here with a different use and budget (Appendix~\ref{sec:related-x}). The intuition is geometric: keys near the segment mean behave like a
+shared background and receive similar scores from any query, while keys far from the mean are the ones a
+query can single out. The choice does not depend on the query, so it is computed once when the segment is
+complete and reused by every later tile.
+
+To keep the attention call page-granular, the keys and values of each complete segment $s\ge1$ are stored in a
+packed order with three parts, per layer and key--value head:
+\begin{enumerate}
+  \item the hot keys first, forming one \emph{hot page};
+  \item one \emph{sample page}: a deterministic systematic sample of 128 of the 3,968 remaining keys (stride 31,
+        offset $(131\,\ell+17\,s+7\,\kappa)\bmod 31$ for layer $\ell$, segment $s$ and key--value head $\kappa$);
+  \item the remaining 3,840 keys in their original order, cut into 30 \emph{rest pages}. These pages are not
+        aligned with the original 128-key pages.
+\end{enumerate}
+The header segment (segment 0) is read whole and is not packed. The sample page is not read by default; it is an
+ordinary packed page that expansion and linking may choose. All ``pages'' that expansion and linking select are
+packed pages, and the hot page of a segment is never chosen by them because it is read anyway. A unit that
+reads ``the hot keys of all earlier segments'' therefore reads one page per segment, about
+$1/32\approx3.1\,\%$ of the far context.
+
+\subsubsection{Why distance from the segment mean: a derivation and its limits}
+\label{sec:geom-theory}
+
+Each statement below carries one of three labels. A \emph{guarantee} is a proved statement that needs no assumption about the queries. A \emph{conditional expectation} holds in expectation, to the stated order, under assumptions that are stated and were not verified on real prompts. A \emph{heuristic condition} describes when the rule is expected to fail; it follows from the model and is not a measurement of a specific prompt.
+
+\paragraph{Notation.} Fix a layer, a key--value head and a complete segment $S$ of $n=4096$ keys
+$k_1,\dots,k_n\in\mathbb{R}^D$, with mean $\mu=\frac1n\sum_i k_i$ and deviations $d_i=k_i-\mu$. A query $q$
+gives the logits $z_i=\sigma\,q\!\cdot\!k_i$, where $\sigma=D^{-1/2}$ is the softmax scale. The hot keys are the
+128 keys with the largest $\lVert d_i\rVert_2$ (the code ranks by $\lVert d_i\rVert_2^2$, which is the same
+order).
+
+\paragraph{Step 1: the mean term cancels inside a segment (guarantee: proved identity).}
+\[
+z_i=\sigma\,q\!\cdot\!\mu+\sigma\,q\!\cdot\!d_i,\qquad
+\frac{w_i}{\sum_{j\in S}w_j}=\frac{e^{\sigma q\cdot d_i}}{\sum_{j\in S}e^{\sigma q\cdot d_j}} .
+\]
+Within one segment, the share of the segment's attention that goes to key $i$ depends on the query only through
+$q\!\cdot\!d_i$. The term $\sigma q\!\cdot\!\mu$ is common to all keys of the segment. It does not change which key
+is heaviest in the segment; it only sets how much attention the segment as a whole receives relative to other
+segments. The rule takes the same number of keys (128) from every segment, so it does not use the cross-segment
+term at all. This is a design limitation, not a consequence of the identity: a segment whose $q\!\cdot\!\mu$ is
+large deserves more than 128 keys for that query, and the rule cannot know it without the query.
+
+\paragraph{Step 2: a worst-case bound that needs no distribution (guarantee: proved bound).} By Cauchy--Schwarz,
+$\lvert q\!\cdot\!d_i\rvert\le\lVert q\rVert\,\lVert d_i\rVert$. Let $\delta_c$ be the 128th largest value of
+$\lVert d_i\rVert$ in the segment, and let $\varepsilon_c=\sigma\lVert q\rVert\delta_c$. Then:
+\begin{enumerate}
+  \item Every key outside the hot set has a weight within a factor $e^{\pm\varepsilon_c}$ of the weight
+        $e^{\sigma q\cdot\mu}$ of the mean key. Equivalently: any key whose weight exceeds $e^{\varepsilon_c}$ times
+        the mean key's weight is in the hot set, for every query of norm at most $\lVert q\rVert$.
+  \item (\emph{Random-equivalence bound.}) Let $\varepsilon=\sigma\lVert q\rVert\max_i\lVert d_i\rVert$. For
+        \emph{any} set $A$ of $m$ keys in the segment, whether chosen by distance, by an oracle, or at random,
+        \[
+        e^{-2\varepsilon}\,\frac{m}{n}\;\le\;\frac{\sum_{i\in A}w_i}{\sum_{i\in S}w_i}\;\le\;e^{2\varepsilon}\,\frac{m}{n}.
+        \]
+        Hence no selector, even one that knows $q$, can hold more than $e^{2\varepsilon}$ times the mass that a
+        random set of the same size holds in expectation (which is exactly $m/n$ by symmetry).
+\end{enumerate}
+Item 1 is the only guarantee that the hot set gives without assumptions about queries, and it is weak when
+$\varepsilon_c$ is large: $\varepsilon_c=3$ already allows non-hot keys that are 20 times heavier than the mean key.
+Item 2 shows that the rule can only matter when the logit range inside a segment is large.
+
+\paragraph{Step 3: which ordering is best, and when the distance ordering is it (conditional expectation, under two stated assumptions).} This step is a second-order approximation in expectation; it is not a guarantee, and the only proved parts of it are the algebraic identities and the eigenvalue bound stated under A2.
+Let queries have second-moment matrix $\Sigma=\mathbb{E}[qq^\top]$ (not centred) and mean $\bar q=\mathbb{E}[q]$. Then
+$\mathbb{E}\bigl[(q\!\cdot\!d_i)^2\bigr]=d_i^\top\Sigma\,d_i$. Expanding the weight $e^{\sigma q\cdot d_i}\approx1+\sigma\,q\!\cdot\!d_i+\tfrac12\sigma^2(q\!\cdot\!d_i)^2$,
+the expected gain of a set $A$ over a random set of the same size is, to second order in the logits,
+\[
+\sigma\,\bar q\!\cdot\!\sum_{i\in A}d_i\;+\;\tfrac12\sigma^2\sum_{i\in A}\bigl(d_i^\top\Sigma d_i-\overline{d^\top\Sigma d}\bigr),
+\]
+a first-order term plus a second-order term, where the bar is the average over the segment.
+
+\emph{Assumption A1 (first-order term vanishes; assumed).} We assume that $\sigma\,\bar q\!\cdot\!\sum_{i\in A}d_i$ is zero or negligible, for
+example because the mean query is close to zero, or because the deviations of the selected keys sum to about zero. Isotropy of $\Sigma$ does
+not imply it, and nothing guarantees it for the hot set, which collects the keys of largest deviation and need not be symmetric about
+the segment mean. If the first-order term does not vanish, it can dominate and favours keys whose deviation points along $\bar q$.
+
+Under A1, to second order, the best query-independent ranking is by $d_i^\top\Sigma d_i$, not by $\lVert d_i\rVert^2$.
+
+\emph{Assumption A2 (isotropy; assumed).} If $\Sigma=\frac{\operatorname{tr}\Sigma}{D}I$, then
+$d_i^\top\Sigma d_i=\frac{\operatorname{tr}\Sigma}{D}\lVert d_i\rVert^2$ and the distance ordering coincides with the
+optimal one. In general, with extreme eigenvalues $\lambda_{\max},\lambda_{\min}$ of $\Sigma$ and
+$\kappa=\lambda_{\max}/\lambda_{\min}$, a key outside the hot set has
+$d^\top\Sigma d\le\lambda_{\max}\delta_c^2$ and a key inside has $d^\top\Sigma d\ge\lambda_{\min}\delta_c^2$. The
+two orderings can disagree only for keys whose optimal scores differ by less than a factor $\kappa$. Real
+queries are far from isotropic (their covariance is concentrated in a few directions), so $\kappa$ is large and
+this guarantee is vacuous in practice. The distance rule should be read as an isotropic approximation to the
+exact second-order ranking $d_i^\top\Sigma d_i=\sum_j\lambda_j\,(u_j^\top d_i)^2$, where $(\lambda_j,u_j)$ are the eigenpairs of $\Sigma$:
+this ranking weights every eigendirection by its eigenvalue. Ranking by the projection of $d_i$ on the top few eigenvectors alone is only the
+truncation of this sum to its largest terms; it agrees with the ranking by $d_i^\top\Sigma d_i$ only when the discarded terms are small
+(low effective rank of $\Sigma$). We did not estimate $\Sigma$ on
+real prompts; that measurement is listed under ``not measured'' below.
+
+\paragraph{Relation to the norm rule (guarantee: proved identity).} Since
+$\lVert d_i\rVert^2=\lVert k_i\rVert^2-2k_i\!\cdot\!\mu+\lVert\mu\rVert^2$, the distance rule equals the
+largest-norm rule corrected by the alignment of the key with the segment mean. The two coincide if $\mu\approx0$
+and differ strongly if $\lVert\mu\rVert$ is large, where the distance rule removes the direction that all keys
+share.
+
+\subsubsection{Failure conditions and the cases where hot keys are no better than random (heuristic conditions)}
+\label{sec:geom-failure}
+
+The derivation suggests four conditions under which the hot keys are expected to carry no more mass than random keys of the same
+count. They are heuristic conditions of the model, not proved statements and not measurements of a specific prompt (condition 1 rests on the proved bound of step 2; conditions 2 to 4 are heuristic).
+\begin{enumerate}
+  \item \textbf{Small logit range.} If $\varepsilon=\sigma\lVert q\rVert\max_i\lVert d_i\rVert\ll1$, step 2 bounds
+        the advantage of any selector by $e^{2\varepsilon}$. Heads with nearly uniform attention, and layers in which
+        queries and keys have small norms, fall here.
+  \item \textbf{Homogeneous distances.} If $\lVert d_i\rVert$ is nearly the same for all keys (the 128th largest is
+        close to the median), then ranking by it separates keys no better than a random order; the expected gain is
+        proportional to the spread of $d_i^\top\Sigma d_i$ across the segment.
+  \item \textbf{Large distance in directions the queries do not use.} If the keys with large $\lVert d_i\rVert$
+        carry their energy in coordinates where $\Sigma$ has little variance (outlier or sink channels, or
+        rotary dimensions that queries use weakly), then $d_i^\top\Sigma d_i$ is small although $\lVert d_i\rVert$ is
+        large, and the correlation between the two can be negative. Then the hot set holds \emph{less} mass than a
+        random set. The largest-norm rule, which the method does not use, shows this in our measurement (Table~\ref{tab:geom-mass-ratio}): it holds
+        about one quarter of the mass of a random set in the far region, over all layers.
+  \item \textbf{The relevant key is not geometrically extreme.} A key that answers the query has to be heavy for
+        that query, but nothing forces it to be far from the mean of its segment. A passage inserted into
+        ordinary text has deviations $d_j$ typical of its segment. If its distance has no relation to the ranking,
+        the chance that it is among the 128 hot keys is $128/4096=3.125\,\%$, which is the random value. This holds only under an explicit assumption: the position of the relevant key in the distance ranking must be independent of its relevance, that is, the ranking must be exchangeable with respect to that key (for a uniformly random key of the segment it holds exactly; for a particular passage it is an assumption, not a guarantee, and it can fail in either direction). This is
+        the reason the expansion and linking components exist, and it is the reason the geometric rule alone cannot
+        be expected to retrieve an arbitrary single passage.
+\end{enumerate}
+\textbf{Isolation assumption.} All statements above treat a segment in isolation: the segment's mean $\mu$ is
+computed from the segment's own keys only, the same number of keys is taken from every segment, and the mass that
+a query puts on a key is compared only with the mass on the other keys of the same segment. They therefore say
+nothing about interaction across segments. Two consequences: (i) a segment that receives most of the attention of
+a query (large $q\!\cdot\!\mu_s$) is under-sampled by a fixed budget; (ii) keys of an answer segment that are
+close to $\mu$ are lost together, even if the segment is attended heavily. Both are visible in the data below as
+a small absolute share of the mass.
+
+
+\subsection{Local window and header}
+
+Every unit reads the header segment and a dense local window that starts at page
+$L_t=32\lfloor\max(0,t-8)/32\rfloor$ and ends with the diagonal page. We write $m_t=L_t/32$ for the index of the
+segment in which the window starts, and $u_t=\max(m_t-1,0)$ for the number of packed segments (segments $1$ to
+$m_t-1$) that lie between the header and the window. The window is aligned to segment boundaries. For $t\ge8$ it
+is 9 to 40 pages wide counting the diagonal page (8 to 39 pages before it, about 1.0K to 5.0K tokens; 1.2K to 5.1K tokens counting the diagonal page); for $t<8$
+it is everything up to the diagonal. The header is read as a separate set only when $L_t\ge32$; otherwise it lies
+inside the window.
+
+\subsection{Stochastic expansion}
+
+On the development suite, geometric selection alone lost some cases in which the answer depends on one
+precise distant passage that is not geometrically salient (Appendix~\ref{sec:ablation}). We therefore let part of the units read
+query-chosen pages as well.
+
+For each layer and each prefill chunk, a seeded uniform random draw ranks the units of every key--value
+head, and the eligible units with the largest draws are marked as \emph{expanded}. Only \emph{eligible} units, those with
+at least one packed segment before their local window ($u_t>0$), take part, and half of them (rounded up) are
+expanded; units with no packed segment are never expanded. The seed is a fixed function of the layer index and the
+chunk offset, so the result is deterministic and reproducible. Expansion is the only random part of the selection; the sampling in the Inkling-2-Mini 30-case set (temperature 1.0) is decoding randomness and is separate. An expanded unit of tile $t$ reads up to
+$\min\bigl(\mathrm{round}(0.06\,(t+1)),\,31\,u_t\bigr)$ additional packed pages, where rounding is half to even in
+32-bit floating point (a negligible difference from rounding half up) and $31\,u_t$ is the number of candidate pages:
+the non-hot packed pages of segments $1$ to $m_t-1$ (the header segment is excluded and the sample page is included).
+Pages are ranked by a cheap score: three representative vectors of the tile's queries against three representative
+vectors per page, through two channels (a peak channel and an outlier channel) whose rankings are interleaved.
+
+The units to expand are chosen at random, not by a content signal. The code ranks the eligible units of each key--value head by a seeded uniform draw and marks the top $\lceil f\,n\rceil$ of the $n$ eligible units of that head. This keeps the rule free of any
+layer-specific or learned criterion, and it bounds the cost: on average the expansion adds about 3\,\% of
+the earlier pages.
+
+\paragraph{What is guaranteed, what is expected, what is heuristic.} \emph{Guarantee (by construction, for a given seed):} the number of expanded units of a head is $\lceil f\,n\rceil$ of its $n$ eligible units, up to ties of the random draw (Algorithm~\ref{alg:mask}), and an expanded unit adds at most $b_t$ pages. \emph{Conditional expectation:} because the draw does not look at the content, a given eligible unit is expanded with probability about $f=\tfrac12$ (exactly $\lceil f\,n\rceil/n$) and the expected number of expansion pages per tile is about $0.03\,t$; this is an average over the draw, not a bound for one prompt, and it assumes that the unit that needs a page is independent of the draw. \emph{Heuristic:} that an expanded unit then reads a particular relevant page is not guaranteed, because the page must also rank among the top $b_t$ by the cheap score; the observed gains from expansion are empirical (Appendix~\ref{sec:ablation} and the ablation tests) and are not derived.
+
+Details of the random draw and of the page representatives are in Appendix~\ref{app:impl}.
+
+\subsection{Causality}
+\label{sec:causality}
+
+Not reading future tokens directly is not the same as strict causality, because the choice of keys can
+itself depend on later tokens. We state precisely what holds for the method as released and measured in this report.
+Every statement was checked against the code. Tile-level dependencies do not prevent generation from a full prompt, but may change outputs relative to strictly causal processing; the quality numbers in this report measure that effect directly.
+
+\paragraph{Version v0.1: causal at tile granularity (as measured).}
+Selection is made once per 128-row tile, and the tile is the unit at which causality holds, for a given expansion mask.
+
+\textbf{What holds.} Inside the selected key set the usual per-row causal mask applies, so no row ever
+reads the key or value of a later row. The header, the hot keys (computed only from complete earlier
+segments) and the local window do not depend on any query or on any token after the tile.
+Precisely: for a given expansion mask, the key set of tile $t$ is a function of the token ids and queries up to the end of tile $t$. The expansion
+mask itself is not a function of the prefix: it comes from a seeded draw whose ranking and number of eligible units depend on the
+number of sparse tiles of the chunk, and hence on the prompt length and on the chunk (next paragraphs).
+
+\paragraph{What does not hold: per-row causality of the selection.} Selection is made once per 128-row
+tile, not per row:
+\begin{itemize}
+  \item \emph{Stochastic expansion} ranks pages with three summary vectors (mean, peak and outlier) of all
+        query rows of the tile.
+  \item \emph{Structural linking} uses every 6-gram that ends inside the tile.
+\end{itemize}
+The key set of row $i$ can therefore depend on the queries and token ids of rows $i+1$ to the end of its
+tile (at most 127 later rows). Their values are never read, but they can change which earlier pages row
+$i$ reads. Causality holds at tile granularity, for a given expansion mask, not per row.
+
+\paragraph{Dependence on prompt length.} The expansion mask is a seeded random draw over all tiles of a
+prefill chunk, and the half that is selected depends on the number of tiles. In a CPU test with two
+prompts of 15,104 and 20,224 rows that share a prefix, the header, hot keys, local window and links were
+identical on all 204 shared units, but 19 of them (9\,\%) were marked for expansion differently; units
+marked in both runs read identical pages.
+
+\paragraph{Consequences.}
+\begin{itemize}
+  \item \textbf{Single prompt:} sparse attention is applied only to complete tiles before the last 2,048
+        rows. A partial last tile and the dense tail are always computed densely.
+  \item \textbf{Prefix caching:} states cached from a shorter prompt are not exactly those a longer prompt
+        would compute. The expansion mask can differ, and the rows that formed the dense tail of the
+        shorter prompt are sparse in the longer one. In the released integration, a call whose key length
+        differs from its query length (a continuation over a cached prefix) runs densely.
+  \item \textbf{Chunked prefill:} the expansion mask is drawn per chunk, so results can depend on the
+        chunk size (32,768 rows in all experiments).
+  \item \textbf{Not affected:} the decoding attention mechanism, which is dense and unmodified (generated outputs can still differ from dense-attention outputs because the prefill states differ), and the sliding-window layers of the hybrid model.
+\end{itemize}
+
+\subsection{Structural linking}
+
+Some tasks require the model to connect a passage to earlier passages that share exact surface text:
+the same key repeated with several values, a repeated request in a long conversation, a repeated
+identifier. Neither geometric saliency nor a page-level query score reliably finds all of them.
+
+Structural linking uses only the prompt's token ids. The ids are hashed once per prompt into a table
+of 6-grams. For tile $t$:
+\begin{enumerate}
+  \item take every 6-gram that ends inside the tile (its end position is at least 5 and lies inside the prompt);
+  \item keep those that have between 1 and $R_{\max}=4$ earlier occurrences whose last token lies after the header and
+        before the tile's local window (end positions from $32\cdot128+5$ up to, not including, $128\,L_t$);
+  \item map each earlier occurrence, by the position of its last token, to the packed page that holds that key
+        (Appendix~\ref{sec:geom}); drop pages that are already read as hot pages, and remove duplicates. The whole
+        128-key packed page is read;
+  \item order the pages by rarity of the 6-gram (rarer first), then by recency;
+  \item read at most $\min\bigl(\max(8,\lceil 0.03\,(t+1)\rceil),\,31\,u_t\bigr)$ distinct link pages; the cap is applied
+        after hot pages and duplicates have been removed.
+\end{enumerate}
+The rule is causal at tile level, independent of the query vectors, and the same rule for all layers. The gram table and
+the per-tile lists of earlier occurrences are computed once on the host and shared by all layers. The mapping from an
+occurrence to a page uses the packed order, which depends on the layer and the key--value head, so the link
+\emph{pages} themselves differ by layer and head. Link pages and expansion pages are unioned, so the two budgets add
+(0.06 + 0.03, an upper bound of about 9\,\% of the causal pages of the tile for $t\ge266$, less after duplicates are removed; for earlier tiles the
+8-page minimum of the link budget exceeds 3\,\%, so the 9\,\% bound does not hold there). The number of link candidates per unit is also bounded by $R_{\max}$ times the rows of the tile: each of the 128 rows ends one 6-gram with at most $R_{\max}=4$ earlier occurrences, so at most 512 distinct pages qualify, independently of the prompt length (Appendix~\ref{sec:complexity}).
+
+The limit $R_{\max}$ matters. $R_{\max}=4$ is the value set in the integration used for all reported runs; an
+earlier configuration used $R_{\max}=16$. With $R_{\max}=16$, a case with many near-identical distractor identifiers
+was lost, apparently because links pulled in pages of the distractors; with $R_{\max}=4$ the case is
+answered correctly and the multi-answer gains are kept (Appendix~\ref{sec:ablation}).
+
+\subsection{Implementation}
+
+For each prefill chunk (32,768 rows) and each layer, we build one page table per unit and make a single
+paged FlashAttention-3 call~\cite{fa3}. On the hybrid model served through
+vLLM~\cite{vllm}, the call goes to the serving stack's own paged attention kernel. No attention kernel is
+written or modified.
+
+Two checks run on every machine before any scored output is produced:
+\begin{itemize}
+  \item \textbf{Read-all check:} when every page is selected, the sparse path reproduces dense attention
+        (relative error at most $10^{-3}$ per layer; $6.6\times10^{-4}$ on Llama-3.1-8B-Instruct, and a largest
+        per-layer error of $6.5\times10^{-4}$ over 32 layers in the additional runs of
+        Appendix~\ref{sec:fresh-results}). It exercises packing, page tables and the attention call; it cannot detect an error that appears only
+        when a proper subset of pages is selected, so it does not rule out implementation errors in the selection logic.
+  \item \textbf{Reference check:} the sparse output matches a 32-bit floating-point index-based reference
+        that attends over the same selected key set. It checks the attention over the selected keys, not the choice of the keys.
+\end{itemize}
+
+The $10^{-3}$ tolerance of the read-all check was set on real-model input. The amended check on synthetic input and one end-to-end check that we dropped are described in Appendix~\ref{app:impl}.
+Table~\ref{tab:checks} lists, per model, which of these checks are reported in this paper.
+
+\begin{table}[htbp]
+\centering\small
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{3.4cm}>{\raggedright\arraybackslash}p{5.6cm}>{\raggedright\arraybackslash}p{5.6cm}@{}}
+\toprule
+Model & Read-all check & Reference check and other checks\\
+\midrule
+Llama-3.1-8B-Instruct & run; relative error $6.6\times10^{-4}$ (largest per-layer error $6.5\times10^{-4}$ over 32 layers in the additional runs); synthetic-input version amended (Appendix~\ref{app:impl}) & run on every machine before scored output\\
+Qwen3.8-27B & per-layer value not reported in this paper & sparse output against its 32-bit index reference, as the self-check of the 524K runs; an end-to-end last-logit check (relative error 0.030) was dropped and is not used\\
+Inkling-2-Mini (vLLM pilot) & run; relative error $1.0\times10^{-3}$ & matched its reference at $8\times10^{-4}$\\
+Inkling-2-Mini (30-case set) & not reported separately & not reported separately\\
+\bottomrule
+\end{tabular}
+\caption{Implementation checks reported per model. ``Not reported'' means that no value is given in this paper, not that the check failed.}
+\label{tab:checks}
+\end{table}
+
+\paragraph{Reproducibility.} The release (code repository) contains the code, its CPU tests, the case identifiers and prompt hashes, a script that rebuilds the prompts, and the raw per-case results. It does not contain everything needed to repeat every experiment (hybrid-model adapters and serving-engine hook, benchmark texts, two unrecorded weight revisions, four lost ablation rows). Software versions, model revisions, decoding settings, seeds, the contents of the release and the exceptions are listed in Appendix~\ref{app:impl}.
+
+\paragraph{Read density.} Throughout this report, read density is the number of key pages read divided by the number of causal key pages,
+counted over the sparse rows only: the dense tail, which is read in full, and calls that run dense are excluded. This is how the code's counters report it.
+Table~\ref{tab:density-n} also gives a whole-prompt value that includes the dense tail, labelled as such. The density falls with prompt length, because the
+header and the local window are fixed costs: it is 9--10\,\% between 380K and 524K tokens, and an earlier measurement near 100K tokens gave about 25\,\%
+(we did not record whether that value excluded the dense tail).
+
+\subsection{Cost analysis}
+\label{sec:complexity}
+
+\paragraph{Notation.} A prompt has $N$ tokens, $T=N/B$ tiles of $B=128$ rows, $H_{kv}$ key--value heads, head size
+$D$ and $H_q$ query heads. Tile $t$ ($t=0,\dots,T-1$) has $t+1$ causal pages. $G=32$ pages form a segment.
+All counts below are in pages, per unit (one tile of one key--value head), exactly as the implementation counts them.
+
+\subsubsection{Pages read per tile}
+
+Let $m_t=\lfloor\max(t-8,0)/32\rfloor$ be the index of the segment where the local window starts. For $m_t\ge1$ the unit reads
+\begin{center}
+\small
+\resizebox{\linewidth}{!}{\begin{tabular}{@{}lll@{}}
+\toprule
+Component & Pages & Range \\
+\midrule
+Header & $32$ & fixed \\
+Local window (including the diagonal page) & $t-32m_t+1$ & $9$ to $40$, mean $24.5$ \\
+Hot pages & $m_t-1$ & $\approx t/32$ \\
+Expansion (expected, half the eligible units) & $\tfrac12\min\bigl(\mathrm{round}(0.06(t+1)),\,31(m_t-1)\bigr)$ & $\approx0.03\,t$ \\
+Linking (upper bound) & $\min\bigl(\max(\lceil0.03(t+1)\rceil,8),\,512,\,31(m_t-1)\bigr)$ & $\lesssim0.03\,t$ (at most 512), data dependent \\
+\bottomrule
+\end{tabular}}
+\end{center}
+The local window is $8$ to $39$ pages before the diagonal, so $9$ to $40$ pages counting the diagonal page.
+Tiles with $m_t=0$ (the first 40 tiles, 5,120 rows), the partial last tile, and the dense tail (2,048 to 2,175 rows)
+read all $t+1$ pages. The expansion and link pages are taken from the non-hot pages of earlier segments, and the
+union is deduplicated, so the sum of the rows above is an upper bound on the pages actually read.
+
+\paragraph{Total and asymptotic density.} Summing over tiles, dense causal attention reads $\sum_t(t+1)\approx T^2/2$ pages.
+The variable terms sum to
+$\frac{T^2}{64}+\tfrac12\,0.06\,\frac{T^2}{2}+0.03\,\frac{T^2}{2}$, that is, fractions $\tfrac1{32}$, $0.03$ and
+$\le0.03$ of $T^2/2$, as long as the link budget $0.03\,(t+1)$ is the binding limit (see the next paragraph). The fixed terms sum to about $(32+24.5)\,T$. The density, the ratio of pages read to causal
+pages, is therefore, below the saturation length of the link term and as an approximate estimate under the page-count rules (not a rigorous bound),
+\[
+\rho(N)\;\approx\;\underbrace{\tfrac1{32}+0.03+0.03}_{\rho_{\mathrm{precap}}=0.09125}\;+\;\frac{113}{T}
+\;=\;0.09125+\frac{14{,}464}{N}.
+\]
+The attention cost is quadratic in $N$ for both dense and \method{}: the constant is about $0.09$ of the
+dense constant in this range (for the variable part, at most; without links $0.06125$). Sparse selection does not change the exponent; it changes the
+constant, and the fixed terms, which are linear in $N$, dominate it for short prompts.
+Here $\rho_{\mathrm{precap}}=0.09125$ denotes the density limit before link saturation (the variable-part density while the link budget is binding); it must not be confused with the true asymptote $\rho_\infty=0.06125$ derived next. The value $\rho_{\mathrm{precap}}$ is the limit that the total density approaches from above as $N$ grows while the link budget binds; it is not an upper bound on the total density, which is $0.09125+14{,}464/N$ because the fixed terms are positive at every finite $N$. It is an upper bound only for the variable part, and it assumes that every link budget is filled and that no pages coincide. With no link pages the corresponding approximate value is $0.06125+14{,}464/N$; like the formula above, it is an estimate under the page-count rules and not a lower bound.
+
+\paragraph{Cap on link pages and the true asymptote.} The code bounds the link pages of a unit by the number of candidates: each of the 128 rows of a tile
+ends one 6-gram, and a 6-gram is used only if it has at most $R_{\max}=4$ earlier occurrences, so at most $128\times4=512$ distinct pages qualify, independently of $N$.
+The link term per tile is therefore $\min\bigl(\max(\lceil0.03(t+1)\rceil,8),\,512,\,31u_t\bigr)$. The $0.03(t+1)$ budget is the binding limit only while
+$0.03(t+1)\le512$, that is, for $t\lesssim17{,}000$ tiles or $N\lesssim2.2\times10^{6}$ tokens, which covers every length evaluated here. For longer prompts the link term is
+$O(1)$ per tile, its share of the causal pages is $O(1/T)$, and the asymptotic density is
+\[
+\rho_\infty\;=\;\tfrac1{32}+\tfrac12\,0.06\;=\;0.06125 .
+\]
+Thus $\rho_{\mathrm{precap}}=0.09125$ is the value that the total density approaches from above while the link budget is binding (up to about $2.2$M tokens, with every link budget filled); beyond that length the link share falls as $O(1/N)$ and the density tends to $0.06125$, again from above.
+
+\subsubsection{Density against prompt length}
+
+Table~\ref{tab:density-n} evaluates the page-count rules tile by tile (the script is released with the analysis); the last column
+is the closed form above.
+
+\begin{table}[htbp]
+\centering
+\small
+\begin{tabular}{@{}r*{6}{>{\centering\arraybackslash}p{1.9cm}}@{}}
+\toprule
+$N$ (tokens) & Sparse tiles, link cap & Including dense tail & No links & Header + local & Hot + expansion + link & Closed form \\
+\midrule
+8,192     & 100.0\,\% & 100.0\,\% & 100.0\,\% & 100.0\,\% & 0\,\%    & --- \\
+16,384    & 83.3\,\%  & 87.2\,\%  & 78.2\,\%  & 75.7\,\%  & 7.7\,\%  & 97.4\,\% \\
+32,768    & 50.8\,\%  & 56.7\,\%  & 46.1\,\%  & 41.6\,\%  & 9.1\,\%  & 53.3\,\% \\
+65,536    & 30.4\,\%  & 34.6\,\%  & 26.9\,\%  & 21.5\,\%  & 8.9\,\%  & 31.2\,\% \\
+98,304    & 23.4\,\%  & 26.5\,\%  & 20.1\,\%  & 14.5\,\%  & 9.0\,\%  & 23.8\,\% \\
+131,072   & 19.8\,\%  & 22.3\,\%  & 16.7\,\%  & 10.9\,\%  & 9.0\,\%  & 20.2\,\% \\
+262,144   & 14.5\,\%  & 15.8\,\%  & 11.4\,\%  & 5.5\,\%   & 9.1\,\%  & 14.6\,\% \\
+393,216   & 12.7\,\%  & 13.6\,\%  & 9.7\,\%   & 3.7\,\%   & 9.0\,\%  & 12.8\,\% \\
+524,288   & 11.8\,\%  & 12.5\,\%  & 8.8\,\%   & 2.8\,\%   & 9.0\,\%  & 11.9\,\% \\
+1,048,576 & 10.5\,\%  & 10.8\,\%  & 7.5\,\%   & 1.4\,\%   & 9.1\,\%  & 10.5\,\% \\
+\bottomrule
+\end{tabular}
+\caption{Read density by prompt length from the page-count rules. Read density is defined over the sparse rows; the column ``including dense tail'' is the whole-prompt value. Expansion enters with its expected
+value (half of the eligible units), links at their per-tile cap. The columns ``header + local'' and ``hot + expansion +
+link'' are shares of the causal pages of the sparse tiles and add to the first column. The closed form is
+inaccurate below about 16K tokens because the cap $31(m_t-1)$ and the dense initial tiles are not modelled.}
+\label{tab:density-n}
+\end{table}
+
+\paragraph{Check against measurement.} The measured density is 9.1\,\% at 524K (sparse rows). The earlier measurement near 100K tokens gave about 25\,\%.
+Near 100K the formula gives 23.4\,\% for sparse rows and 26.5\,\% with the dense tail, which contains that value.
+At 524K the formula gives $11.8\,\%$ with every link budget filled and $8.8\,\%$ with no links; the measured
+$9.1\,\%$ lies $0.3$ points above the no-link value, which means that on those prompts the link budget was used
+only to a small extent (about one tenth of its cap, an inference, because the realised link pages are data
+dependent and partly overlap with other pages). The formula is therefore an upper estimate for the link term under the page-count rules and
+reproduces the observed decrease of density with $N$; it does not predict the link usage of a given prompt.
+
+\paragraph{Crossover of fixed and variable costs.} The fixed part (header and local window) is equal to the variable
+part (hot, expansion, link) at
+$N^\ast=113\,B/\rho_{\mathrm{precap}}\approx1.6\times10^5$ tokens (with $\rho_{\mathrm{precap}}=0.09125$). Below $N^\ast$ the density is determined mainly by the fixed
+terms (it is $50\,\%$ at about $34$K tokens and $25\,\%$ at about $100$K); above it, the density approaches
+$\rho_{\mathrm{precap}}$ slowly, and tripling the prompt length from $N^\ast$ to $3N^\ast$ reduces density only from about $18\,\%$
+to $12\,\%$. The ideal attention-work reduction is length dependent, approximately $1/\rho(N)$: $1/0.118\approx8.5$ at 524K by the formula with the full link budget (11 from the measured density of 9.1\,\%), and about $9.5$ at 1M. It is at most about 11 while the link term is unsaturated, approached as $N$ grows, and tends to $1/0.06125\approx16.3$ only beyond about $2.2$M tokens (or without link pages) under the stated assumptions. This is a reduction of attention work in the cost model, not a whole-model speedup.
+
+\paragraph{From density to time.} The attention floating-point work is $4\,H_q\,D\,B^2$ per page read, so the ideal
+attention speedup is $1/\rho(N)$ (about 8.5 to 11 at 524K, about 4 at 100K). The whole-model speedup is smaller,
+because (a) attention is only part of prefill, and the sliding-window, linear-attention and MLP layers are unchanged,
+and (b) selection has its own cost (next paragraph). The selection has linear terms (hot keys, linking up to a logarithm) and one quadratic term with a small constant (the page scores of
+expansion, next subsection), while attention is quadratic with a much larger constant, so
+there is a length above which the saved attention time exceeds the selection time; the prefill speedups we observed
+are below one at 15--17K tokens on the hybrid model and about 1.05 at 64K on Llama (and 1.4 at 32K on the 27B
+model), so in practice the crossover lies between about 16K and 64K depending on the model. We did not
+fit a time model; the density values only fix the attention term.
+
+\subsubsection{Cost of the selection}
+
+\begin{itemize}
+  \item \textbf{Hot keys and packing (once per segment, cached).} Per layer, per key--value head and per segment: the mean and the squared distances,
+        $O(nD)$ with $n=4096$; a top-128 selection with a top-$k$ routine; the packed order, which the code builds with two stable sorts of the $n$ positions,
+        $O(n\log n)$; and the three representatives of each packed page, $O(nD)$. Each segment is processed once when it becomes complete and
+        the packed-order index and representatives are cached, so this part costs $O(H_{kv}N(D+\log n))$ per layer per prompt, the same order as a few passes over the keys.
+  \item \textbf{Packed index and per-call copy (repeated for every chunk and layer).} The packed index itself is not rebuilt, but each call needs the keys and values of the
+        header, the local range and all packed far segments in one paged buffer, which the implementation builds with a gather, and an inverse index from original position to packed slot
+        (used by linking). Both are $O(H_{kv}S_cD)$ elements and $O(H_{kv}S_c)$ index entries for a chunk whose accumulated context is $S_c$ tokens. With chunks of $C=32{,}768$ rows,
+        summing over the $N/C$ chunks gives about $N^2/(2C)$ per head, that is, $O(H_{kv}N^2D/C)$ elements of copying per layer: at 524K tokens (16 chunks) about $8.5$ times the key and value size of one layer
+        instead of one pass. This term is memory-bound, quadratic in $N$ for a fixed chunk size, and has a constant far below that of attention.
+  \item \textbf{Page scores (expansion).} For an expanded unit of tile $t$, about $t$ pages are scored with a constant
+        number $c_s$ of $D$-dimensional dot products per page (three query representatives against three page
+        representatives, through two channels), $c_s=9$: the implementation computes all nine products of the two triples, of which eight distinct pairs enter the score (five pairs in each of two channels). In floating-point operations this is under $0.1\%$
+        of the attention work for one page read, and it covers all $t$ pages while at most about $0.09\,t$ pages are read (expansion plus links). At an assumed read density of 9\,\%, the estimated
+        FLOP ratio is $c_s/(0.09\cdot4B^2H_q/H_{kv})\lesssim10^{-3}$ for large $t$ (the 8-page link minimum matters only for $t\lesssim270$). Ranking the scored pages uses top-$k$ selection, not a full sort: the code runs one top-$k$ over the candidate pages for each of the two channels and one final top-$k$ over the merged priorities, so the ranking costs $O(t\log x_t)$ per expanded unit with $x_t=\mathrm{round}(0.06(t+1))$. Since $x_t=\Theta(t)$ this is $O(t\log t)$, and summed over the $T$ tiles it is $O(T^2\log T)$: the ranking term is a quadratic term times a logarithmic factor, which is not a constant. The implementation uses the GPU top-$k$ primitive of the tensor library (\texttt{torch.topk}); its measured time is part of the reported selection time, and no linear-time selection is claimed. Scoring is memory-bound and made of
+        small kernels, so its time is larger than this FLOP ratio suggests; a measured breakdown on Llama attributes
+        $1.4$--$2.0$\,s of a $5$--$7$\,s prefill to selection. The scoring cost is $O(H_{kv}T^2/2\cdot D\,c_s)$ per layer, quadratic in $N$ with a constant far below that of attention; the ranking term above adds a factor $\log T$ to a quadratic term (total $O(T^2\log T)$).
+  \item \textbf{Linking.} One hash table of the prompt's 6-grams is built on the host, once per prompt and
+        shared by all layers: $O(N\log N)$ (a sort), a few seconds at most at 524K. Per tile the lookup uses two binary searches per row on the sorted (gram id, end position) array, $O(B\log N)$; the occurrence count is the difference of the two indices, and positions are read only for grams with 1 to $R_{\max}$ occurrences, so at most $R_{\max}B=512$ positions per tile; the per-layer merge and
+        deduplication of link pages is $O(C\log C)$ per unit with $C\le512$.
+  \item \textbf{Page tables.} One table per unit and call, of $4$ bytes per entry and $k_{\max}$ entries (the largest number of pages of a unit in the chunk).
+\end{itemize}
+
+\subsubsection{Memory}
+
+\begin{itemize}
+  \item \textbf{Page tables:} $4\,H_{kv}\,Q_B\,k_{\max}$ bytes per call, with $Q_B$ tiles per chunk and $k_{\max}$ the
+        largest number of pages of a unit in the chunk. For a model with $H_{kv}=8$ and 32,768-row chunks at 524K tokens
+        this is about 4\,MB per layer, freed after the call.
+  \item \textbf{Packed keys and values are a copy, not an in-place permutation.} The paged call needs the
+        header, local range and hot pages in one buffer, which the implementation builds with a gather. The buffer (rebuilt at every call, see the cost of the selection) holds,
+        at most, the key and value prefix of one layer ($2\,H_{kv}ND$ elements; $512$\,MB at 131K tokens and $2$\,GB at 524K
+        for $H_{kv}=8$, $D=128$, bf16). It is transient: it is created and released for each layer and chunk, so the peak is one
+        extra layer of the key--value cache, not the whole cache.
+  \item \textbf{Persistent selection state per layer:} the packed-order index ($8$ bytes per token per key--value head)
+        and three representative key vectors per page ($3D$ elements per $B$ tokens): together about $2.7\,\%$ of the
+        key and value size of that layer for $H_{kv}=8$, $D=128$, bf16 (8\,MB and 6\,MB per layer at 131K tokens).
+  \item \textbf{Link table (host):} $O(N)$ 64-bit entries (4\,MiB per array of $N=524{,}288$ entries; at most 512 hits per tile give about $4{,}096\times512\times8\approx17$\,MB for the per-tile lists), so tens of MB in total at 524K tokens, held on the CPU.
+\end{itemize}
+These are formula values for the stated shapes; peak GPU memory was not measured separately in this report, so
+no measured memory claim is made.
+
+\section{Experimental setup and statistical protocol}
+\label{sec:setup}
+
+\paragraph{Models.}
+\begin{itemize}
+  \item \textbf{Qwen3.8-27B}, with the context extended to 524,288 tokens by YaRN~\cite{yarn} for the
+        524K cases. \method{} is applied to the model's global softmax-attention layers.
+  \item \textbf{Inkling-2-Mini}, a hybrid model in which a minority of the attention layers are global
+        and the others use a 1,024-token sliding window. \method{} is applied to the global layers.
+  \item \textbf{Llama-3.1-8B-Instruct}~\cite{llama31}, in which all 32 layers are global and the attention of all of them is made sparse in prefill.
+\end{itemize}
+The constants of Table~\ref{tab:components-x} are identical for all three. Nothing was tuned per model. Throughout, the label 524K denotes a nominal context length of 524,288 tokens; other context-length labels follow the corresponding benchmark conventions (for example, 128K is 131,072 tokens in RULER). Actual prompt lengths differ slightly. In tables and where unambiguous we write Qwen, Llama and Inkling-2-Mini for these three models.
+
+\paragraph{Hardware and timing.} All runs use one NVIDIA H200 GPU per process. The dense arm (the dense baseline) and the
+sparse arm of a case always run on the same machine with the same prompt and settings. ``Prefill
+speedup'' is the whole-model prefill time of the dense arm divided by that of the sparse arm, including
+all selection and packing overhead; it is not an attention-operator speedup. We use prefill time as an approximation of TTFT. TTFT also contains the first decoding step (dense in both arms) and, in a server, queueing. The first
+decoding step is small against prefill at these lengths (about 13 ms per token in the dense arm of the first case of Appendix~\ref{app:inkling}, against tens to hundreds of seconds of prefill) and is the same in
+both arms, so the TTFT speedup is slightly closer to one than the prefill speedup.
+
+\paragraph{Benchmarks.} RULER~\cite{ruler}, LongBench v2~\cite{longbenchv2}, MRCR v2 with
+8 needles~\cite{mrcr}, and AA-LCR v1.1~\cite{aalcr}.
+
+\paragraph{Statistics.} All comparisons are paired by case; the score of a case is in $[0,1]$. We report the difference in
+summed score (in summed-score points, never percentage points; the 5\,\% margin below is relative to the reference total) and a 95\,\% confidence interval from a two-stage cluster bootstrap: task types are resampled with replacement,
+then the cases inside each drawn task type (10,000 draws, fixed seed; percentile interval). Cases of one task type share a
+generator and a failure mode, so resampling single cases would understate the uncertainty. For the Inkling-2-Mini set, whose three
+benchmarks are too few to resample, cases are resampled within each benchmark. This cluster interval is the one used wherever a verdict is drawn (abstract, non-inferiority statements and running text) and is given in
+Table~\ref{tab:stats}. The single-case percentile intervals of the first analysis are kept, labelled, in Appendix~\ref{app:single}. The ablation and isolation tests of Appendices~\ref{sec:ablate-llama} and~\ref{sec:ablate-eq} keep their own interval type, single-case paired percentile bootstrap, which is stated there. The principal non-inferiority conclusions do not differ between the two interval types; the rows whose conclusion about zero differs are listed in Appendix~\ref{app:single}. As a second, distribution-free check we apply the exact sign test
+(exact McNemar test for 0/1 scores) to the discordant pairs; it ignores the size of a difference (for the Inkling-2-Mini rows, every non-zero difference counts, however small). The $p$ values of all 19
+comparisons of Table~\ref{tab:stats} are adjusted together with the Holm procedure. A difference whose interval contains zero is
+reported as inconclusive, not as ``no difference''. The minimum detectable effect ($\mathrm{MDE}=2.8\times$ the bootstrap
+standard deviation; two-sided 5\,\% test, 80\,\% power) is a statement of power only and is not evidence of equivalence.
+
+\paragraph{Non-inferiority.} For comparisons against dense attention and against BFLA we test non-inferiority with a prespecified 5\,\% relative margin motivated by accuracy losses reported for published methods: the sparse arm must keep at least 95\,\% of the reference arm's total score. The margin
+is taken from published evidence, not from our results. Published sparse-prefill methods evaluated on RULER report average losses against dense attention of up to 3.4 points, or 4.4\,\% of the dense score, in tables where their authors state that accuracy is maintained (MInference, Yi-9B-200K: 78.1 to 74.7~\cite{minference}; FlexPrefill, one of four models: 79.49 to 76.32, 4.0\,\%~\cite{flexprefill}). Independent measurements of MInference by other groups show the same scale, 3.3 to 3.5 points, 3.7 to 4.4\,\%~\cite{flexprefill,xattention}. No paper states a formal margin; the margin is a prespecified 5\,\% relative margin motivated by accuracy losses reported for published methods. We borrow the principle of ICH E10 (section 1.5.1.1), a guideline for clinical trials, that the margin comes from external
+evidence and is fixed before the comparison is made~\cite{ichE10}. A comparison is called non-inferior when the lower end of its
+95\,\% interval lies above minus the margin; otherwise it is inconclusive. With fewer than 30 cases the percentile bootstrap
+understates uncertainty, because an interval can collapse onto zero when no case differs in one direction; for these sets the
+check is shown but not relied on. Margins, one primary endpoint per model, case lists with hashes, decoding settings, the analysis
+script and the stopping rule for further runs are fixed in a registration document in the code repository.
+
+\paragraph{Primary endpoints.} Each model has one primary endpoint: the sparse-minus-dense difference on the 32K--128K set
+for Qwen3.8-27B, on the fresh 128K set for Llama-3.1-8B-Instruct, and on the pooled benchmarks for Inkling-2-Mini. The other
+comparisons are secondary; we report all of them with their intervals and adjusted $p$ values.
+
+\paragraph{Case selection.} The cases of the first four experiment sets (development suite, 312-prompt RULER set, Inkling-2-Mini set, Llama 20-case set) were fixed before any output of the
+reported configuration was seen; only the 64-case suite was used to choose constants and is called the development suite. The Llama 20-case set deliberately includes six cases with reduced scores, chosen because some sparse
+variant had failed them on another model; they are meant as a stress test, not as a random sample.
+
+\paragraph{Additional fresh case sets.} Appendix~\ref{sec:fresh-results} reports case sets
+that are new and disjoint from the earlier development and benchmark sets: 80 RULER cases at 524K tokens on
+Qwen3.8-27B, 100 RULER cases at 128K tokens on Llama-3.1-8B-Instruct, and a six-prompt attention-mass
+measurement on Llama. Their case lists were locked before the runs, and the statistical rules, including the
+5\,\% non-inferiority margin, were pre-registered before the runs. The non-inferiority test is applied to the fresh Qwen 524K set (80 cases) and the fresh Llama 128K set (100 cases); the six-prompt attention-mass measurement is a mechanism measurement and is not part of the non-inferiority analysis. The ablations of Appendix~\ref{sec:fresh-results} are not disjoint from earlier sets: the 20-case Llama ablation reuses the 20 cases of
+Appendix~\ref{sec:llama} (an earlier set), and the equal-density ablations on selected cases include cases from the development suite and an earlier set
+(Appendix~\ref{sec:ablate-eq}); only the 20 multi-value cases of the geometric-versus-random test are new. All arms of a case run on the same machine.
+
+\section{Complete results on the three models}
+
+\subsection{Qwen3.8-27B: 64 RULER cases at 128K and 524K (development suite)}
+\label{sec:ablation}
+
+The suite has 48 cases at 128K tokens and 16 at 524K, drawn from eight RULER task types (single-needle,
+multi-key with 2 and 3 keys, multi-query and multi-value retrieval, variable tracking, and two question-answering tasks).
+Table~\ref{tab:qwen64} (Part I; its entries are not repeated here) shows the development path of the method on this suite. The rows above the last
+one are intermediate variants; the dense arm was re-run with the final variant and reproduced its
+earlier score exactly.
+
+\begin{table}[htbp]
+\centering
+\small
+\setlength{\tabcolsep}{5pt}
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+Case & Dense & Baseline & Geo.+Exp. & +Link (16) & \method{} v0.1 \\
+\midrule
+multi-key (2) 524K, d3 & 1 & 0 & 1 & 1 & 1 \\
+multi-key (3) 524K, d2 & 1 & 1 & 1 & 0 & \textbf{1} \\
+multi-value 128K, d7/d9/d10 & 1 & 0.75 & 1 & 1 & 1 \\
+multi-value 128K, d11 & 1 & 1 & 0.75 & 1 & 1 \\
+multi-value 524K, d2 & 0.75 & 1 & 0.5 & 1 & \textbf{1} \\
+multi-value 524K, d3 & 1 & 0.75 & 0.75 & 1 & 1 \\
+QA (multi-hop) 128K, d8 & 1 & 1 & 0 & 0 & \textbf{0} \\
+QA (single-hop) 128K, d7 & 1 & 0 & 1 & 1 & 1 \\
+\bottomrule
+\end{tabular}
+\caption{Qwen3.8-27B: every case on which at least one variant differs from another. The other 54 cases
+are equal in all variants. ``d$i$'' is the document index within the task. ``+Link (16)'' is
+structural linking with $R_{\max}=16$.}
+\label{tab:qwen-diff}
+\end{table}
+
+\paragraph{Paired comparisons of \methodv.}
+\begin{itemize}
+  \item Against dense attention: $-0.75$, 95\,\% cluster CI $[-4.00, 1.00]$; one case better, one worse. The lower
+        bound is below the 5\,\% margin ($-2.89$), so non-inferiority is inconclusive.
+  \item Against the earlier baseline: $+2.0$, CI $[-1.5, 5.5]$; six cases better, one worse; about 11\,\%
+        faster. Inconclusive.
+  \item Against the variant without linking: $+1.0$, CI $[0.0, 2.25]$; three cases better, none worse.
+  \item Against linking with $R_{\max}=16$: $+1.0$, CI $[0.0, 3.0]$; one case better, none worse.
+\end{itemize}
+The last two intervals touch zero, so neither gain is established (the intervals of the three development-variant comparisons are single-case intervals; see Table~\ref{tab:stats}). This suite is also the development set.
+
+\paragraph{Why each component was added (Table~\ref{tab:qwen-diff}).}
+\begin{itemize}
+  \item \textbf{Stochastic expansion} was added because geometric selection alone missed single precise
+        long-range dependencies. Simply reading more geometric keys did not help: on Inkling-2-Mini,
+        raising the number of hot keys eightfold (about 28\,\% density) recovered none of the lost cases.
+  \item \textbf{Structural linking} was added because the variant without it lost parts of multi-value
+        answers (0.5--0.75 on three cases, two of them running into the answer-length cap). With linking
+        all three are complete. On Inkling-2-Mini, linking alone moved one MRCR case from 0.036 to
+        1.000 and one graph-traversal case from 0.48 to 0.76.
+  \item \textbf{$R_{\max}=4$} was chosen because $R_{\max}=16$ lost a multi-key case with many
+        near-identical identifiers; $R_{\max}=4$ answers it correctly and keeps the multi-value gains.
+        This is one case; the explanation is a hypothesis.
+\end{itemize}
+These are the reasons for the design, observed on the development suite; they are not established effects (Appendices~\ref{sec:ablate-llama} and~\ref{sec:ablate-eq}).
+The only case that \methodv{} loses against dense attention on this suite is a multi-hop
+question-answering case at 128K (d8), where the model names the wrong one of two entities. No variant in
+the table that uses stochastic expansion recovers it.
+
+\subsection{Qwen3.8-27B: comparison with BFLA}
+\label{sec:bfla}
+
+BFLA~\cite{bfla} is a recent training-free method that performs the selection inside a dedicated attention
+kernel. We ran its public implementation with default settings inside our own harness, on the same
+machines, prompts and decoding settings as the dense arm and \methodv. This is not BFLA's own evaluation
+harness, and the numbers below should be read with that in mind. As a sanity check, the published
+RULER averages for this model (dense 96.53, BFLA 96.28, 500 prompts per task and length) are close to ours (dense 95.98 and BFLA 95.13 on 312 prompts) and show the same ordering of the two methods.
+
+\paragraph{RULER, 32K--128K.} Thirteen tasks, three lengths, eight prompts each: 312 prompts per arm,
+greedy decoding, answer cap 128 tokens (left block of Table~\ref{tab:bfla}, Part I, not repeated here).
+
+Paired differences in summed score (of 312):
+\begin{itemize}
+  \item BFLA against dense: $-2.67$, 95\,\% cluster CI $[-7.40, 0.67]$.
+  \item \methodv{} against dense: $-3.20$, cluster CI $[-8.60, 0.00]$.
+  \item \methodv{} against BFLA: $-0.53$, cluster CI $[-4.70, 2.70]$; four prompts better, six worse.
+\end{itemize}
+Both sparse methods are therefore below dense attention by about one point per hundred prompts, and the
+cluster intervals include zero (BFLA) or reach it (\methodv{}), so neither difference is established. Both are non-inferior at the 5\,\% margin ($-14.97$). Between the two
+methods the difference is inconclusive and non-inferior in both directions at this margin. Their errors fall on different tasks: \methodv{} loses on
+common-word extraction (three prompts at 0.9) and on one single-hop question; BFLA loses on multi-value
+retrieval (two prompts at 0.75) and on variable tracking (two prompts at 0.6).
+
+\paragraph{524K (development suite).} The 16 cases at 524K from the suite of Appendix~\ref{sec:ablation}, three arms on the
+same machine per case (Table~\ref{tab:bfla-524k}).
+
+\begin{table}[htbp]
+\centering
+\small
+\begin{tabular}{@{}lccc@{}}
+\toprule
+& Dense & BFLA & \methodv \\
+\midrule
+Score (16 cases) & 12.75 & 10.75 & \textbf{13.0} \\
+Mean prefill time & 144 s & 76.7 s & 75.8 s \\
+Prefill speedup & 1.00\x & 1.88\x & 1.91\x \\
+\midrule
+multi-value d2 / d3 & 0.75 / 1 & 0.25 / 0.5 & 1 / 1 \\
+multi-key (2) d3 & 1 & 0 & 1 \\
+\bottomrule
+\end{tabular}
+\caption{Qwen3.8-27B at 524K; scores are sums of per-case scores in $[0,1]$ and the speedup is the mean of per-case ratios. The lower block lists the three cases on which BFLA and \methodv{} differ;
+the other 13 cases are equal in both.}
+\label{tab:bfla-524k}
+\end{table}
+
+\methodv{} is ahead of BFLA by $+2.25$ (three cases better, none worse; 95\,\% cluster CI $[0.0, 5.75]$) at the
+same speed (about 1.3\,\% shorter mean prefill time). The interval reaches zero, so this is a direction and not an
+established gap. It is in the same direction as the 32K--128K error profile: BFLA's losses concentrate on
+answers with several parts, which is what structural linking targets.
+
+\subsection{Inkling-2-Mini: three long-context benchmarks}
+
+We took ten cases from each of three long-context benchmarks reported on the model card, selected by a
+stratified rule that was fixed before any output was seen. Settings follow the model's generation
+defaults: temperature 1.0, top-$p$ 1.0, reasoning effort 0.9 (the chat-template default), one sample per case, output budget
+32,768 tokens. Both arms run on the same machine.
+
+\begin{table}[htbp]
+\centering
+\small
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+Benchmark & $n$ & Dense & \methodv & Cases better / worse \\
+\midrule
+LongBench v2 (accuracy) & 10 & 6/10 & 6/10 & 0 / 0 \\
+MRCR v2, 8 needles (mean ratio) & 10 & 0.397 & 0.647 & 4 / 0 \\
+AA-LCR v1.1 (accuracy) & 10 & 6/10 & 8/10 & 2 / 0 \\
+\bottomrule
+\end{tabular}
+\caption{Inkling-2-Mini, 30 cases. MRCR cases are 256K--512K tokens long. LongBench v2 scores are
+identical case by case. AA-LCR is graded by an open-weight judge. ``Better / worse'' counts changes
+larger than 0.02. On MRCR, four further cases change by less than 0.02 (two up, two down) and two are unchanged; no case loses
+more than 0.02. Of the 30 cases, 6 are better, none is worse by more than 0.02, 2 are lower by less than 0.02, 2 are higher by less than 0.02, and 20 are unchanged.}
+\label{tab:inkling-q}
+\end{table}
+
+\begin{table}[htbp]
+\centering
+\small
+\begin{tabular}{@{}lcc@{}}
+\toprule
+Prompt length (tokens) & Cases & Prefill speedup (range) \\
+\midrule
+15K--17K & 2 & 0.86--0.88\x{} (slower) \\
+36K--123K & 13 & 1.03--1.57\x \\
+169K--180K & 2 & 1.81--1.89\x \\
+272K--380K & 6 & 2.48--2.99\x \\
+442K--519K & 5 & 3.28--3.60\x \\
+657K--662K & 2 & \textbf{4.21--4.27\x} (155 s $\rightarrow$ 37 s) \\
+\bottomrule
+\end{tabular}
+\caption{Inkling-2-Mini: prefill speedup (approximately the TTFT speedup on a warm model; the first decoding step is not included) by prompt length. Two
+timing repeats differ by less than 1\,\%.}
+\label{tab:inkling-s}
+\end{table}
+
+\paragraph{Interpretation.} Over the 30 cases the summed difference is $+4.50$ (95\,\% cluster CI $[1.13, 8.15]$), and
+on MRCR alone $+2.50$ ($[0.12, 5.05]$). These intervals resample cases only. They do not include decoding
+randomness, which is large here: each of the 30 comparisons is between one sample per arm at temperature 1.0, and decoding randomness was not measured, so the apparent
+gains are not established as real. The supported statement is that no substantial score degradation was observed in the 30 evaluated single-sample comparisons (one generation per arm at temperature 1.0; no case is lower by more than 0.02, and two of the 30 are lower by less than 0.02), together with
+the speedups of Table~\ref{tab:inkling-s}. A non-inferiority claim needs repeated or greedy runs.
+
+\paragraph{Combination with speculative decoding.} A pilot with three cases in a different serving
+engine is reported in Appendix~\ref{app:inkling}.
+
+\paragraph{Deviations from the official protocols.} Ten stratified cases per benchmark instead of the full
+sets; one sample per case; for AA-LCR, an open-weight judge model with the official prompts instead of
+the official judge; LongBench~v2 with the no-chain-of-thought template; items above one million tokens
+excluded before selection. Our dense scores on these ten-case subsets are below the model card's
+full-set numbers and are not comparable with them.
+
+\subsection{Llama-3.1-8B-Instruct: attention sparse in all layers}
+\label{sec:llama}
+
+Llama-3.1-8B-Instruct is the hardest setting for a sparse prefill rule: all 32 layers are global, so errors can
+compound through the whole depth, and there is no second long-range path. We ran 20 RULER cases at 64K
+and 128K nominal length (up to about 130K Llama tokens, inside the model's 131,072-token limit): six
+cases with reduced scores, on which some sparse variant had failed on another model or on this one, and fourteen
+additional evaluation cases chosen by a fixed rule. Decoding is greedy.
+
+\begin{table}[htbp]
+\centering
+\small
+\begin{tabular}{@{}lcc@{}}
+\toprule
+& Dense & \methodv \\
+\midrule
+Score (20 cases) & 12.23 & \textbf{13.03} \\
+Total prefill time (20 cases) & 175.4 s & 126.6 s \\
+Prefill speedup, mean / median & 1.00\x & 1.37\x{} / 1.41\x \\
+\quad at about 128K (19 cases), range & & 1.22--1.47\x \\
+\quad at about 64K (1 case) & & 1.05\x \\
+Mean read density & 100\,\% & 19\,\% \\
+\bottomrule
+\end{tabular}
+\caption{Llama-3.1-8B-Instruct, 20 RULER cases, attention sparse in all 32 layers.}
+\label{tab:llama}
+\end{table}
+
+The paired difference is $+0.80$, 95\,\% cluster CI $[-0.60, 4.00]$: inconclusive (20 cases). Two cases differ:
+\begin{itemize}
+  \item a multi-hop question at 128K, where the dense arm names the wrong entity and the sparse arm's
+        answer contains the correct one;
+  \item a variable-tracking case, where both arms fail and the dense arm receives partial credit (0.2).
+\end{itemize}
+A multi-key case with identifier-like needles, on which an earlier variant with $R_{\max}=16$ had
+produced a spliced identifier, is answered correctly by \methodv. This is a single case and does not
+establish the cause.
+
+At about 128K the speedup on this model (mean 1.37\x) is similar to that of Qwen3.8-27B at 128K (1.31\x) and below that of Inkling-2-Mini at 123K (1.57\x). It is limited because all layers pay the fixed
+costs (header, local window, dense tail), and selection takes 1.4--2.0 s of a 5--7 s sparse prefill; the
+selection code is not optimised, and we did not isolate these effects in a separate measurement.
+
+\section{Additional fresh case sets, ablations and attention mass}
+\label{sec:fresh-results}
+
+This section reports case sets that are separate from all earlier experimental sets, with the exceptions stated in
+Appendix~\ref{sec:setup}: the 20-case Llama ablation (Appendix~\ref{sec:ablate-llama}) reuses the 20 cases of Appendix~\ref{sec:llama}, and the equal-density ablations
+(Appendix~\ref{sec:ablate-eq}) include development and earlier cases; only the 80-case Qwen set, the 100-case Llama set, the six-prompt mass measurement and the 20 new multi-value cases are fresh. The fresh sets were not used to choose any constant. The first two subsections are larger tests of
+the headline claims; the others are ablations and a measurement of attention mass.
+
+\subsection{Qwen3.8-27B at 524K: 80 new RULER cases}
+\label{sec:qwen80}
+
+Eight RULER task types, ten cases each, at 524K tokens (single-needle, multi-key with 2 and 3 keys,
+multi-query, multi-value, variable tracking, and two question-answering tasks). Dense attention, BFLA (same
+harness as in Appendix~\ref{sec:bfla}, default settings) and \methodv{} run on the same machine for every case.
+
+\begin{table}[htbp]
+\centering
+\small
+\begin{tabular}{@{}lccc@{}}
+\toprule
+Task (10 cases each) & Dense & BFLA & \methodv \\
+\midrule
+multi-key (2) & 6.00 & 6.00 & 5.00 \\
+multi-key (3) & 7.00 & 6.00 & 5.00 \\
+multi-query & 10.00 & 9.75 & 10.00 \\
+multi-value & 9.00 & 3.75 & 9.50 \\
+single-needle & 10.00 & 10.00 & 10.00 \\
+QA (multi-hop) & 5.00 & 5.00 & 5.00 \\
+QA (single-hop) & 8.00 & 8.00 & 8.00 \\
+variable tracking & 10.00 & 9.60 & 10.00 \\
+\midrule
+\textbf{All (80)} & \textbf{65.00} & \textbf{58.10} & \textbf{62.50} \\
+Prefill speedup, median / mean & 1.00\x & 1.80\x{} / 1.79\x & 1.82\x{} / 1.82\x \\
+\quad range over cases & & 1.06--2.49\x & 1.05--2.55\x \\
+\bottomrule
+\end{tabular}
+\caption{Qwen3.8-27B, 80 new RULER cases at 524K tokens: sums of per-case scores. Speedup is the per-case
+ratio of dense to arm prefill time. \methodv{} has a read density of 9.1\,\% (mean over sampled layers).}
+\label{tab:qwen80}
+\end{table}
+
+Paired differences in summed score (of 80):
+\begin{itemize}
+  \item \methodv{} against dense: $-2.50$, 95\,\% cluster CI $[-9.00, 3.00]$ (Table~\ref{tab:stats}); three cases better, six worse, 71 equal.
+        The minimum detectable effect is 6.71, so this test cannot resolve a difference of this size.
+        The test does not detect a difference and cannot exclude one of the size of the MDE, so no equivalence is claimed. Against the 5\,\% margin (3.25 points, about half the MDE) the cluster
+        interval (lower end $-9.00$) does not meet the margin, so non-inferiority is not shown
+        on this set either.
+  \item \methodv{} against BFLA: $+4.40$, cluster CI $[-5.75, 17.75]$; 13 cases better, three worse, 64 equal
+        (MDE 7.76). Inconclusive.
+  \item BFLA against dense: $-6.90$, cluster CI $[-18.45, 1.00]$; one case better, 13 worse, 66 equal (MDE 6.86).
+        The difference exceeds the MDE and the cluster interval includes zero; the exact sign test ($p=0.002$) stays below 0.05 after Holm adjustment (0.035).
+\end{itemize}
+The direction agrees with the development suite: BFLA loses mostly on multi-value retrieval (3.75 against
+9.00 for dense), and \methodv{} does not. The two sparse methods run at the same speed, about 1.8\x{}.
+The size of the \methodv{} difference to dense attention is not established, and the point estimate is a
+loss.
+
+\paragraph{The six cases \methodv{} loses to dense attention.} Three are multi-key cases: in one, the answer
+says the key is not mentioned in the text; in two, it gives a different UUID. In two multi-value cases the
+score is 0.75 against 1.0 (the answer is cut at the length cap, with the last value differing in one of them).
+One multi-hop question is answered with a wrong number.
+
+\subsection{Llama-3.1-8B-Instruct at 128K: 100 new RULER cases}
+\label{sec:llama100}
+
+Ten RULER task types, ten cases each, at 128K nominal length, greedy decoding, attention sparse in all 32 layers. The set is
+disjoint from the 20 cases of Appendix~\ref{sec:llama} and contains no cases chosen because a variant had
+failed them.
+
+\begin{table}[htbp]
+\centering
+\small
+\begin{tabular}{@{}lcc@{}}
+\toprule
+Task (10 cases each) & Dense & \methodv \\
+\midrule
+common-word extraction & 0.10 & 0.00 \\
+frequent-word extraction & 8.67 & 9.00 \\
+multi-key (2) & 10.00 & 9.00 \\
+multi-key (3) & 10.00 & 9.00 \\
+multi-query & 10.00 & 9.00 \\
+multi-value & 9.25 & 9.75 \\
+single-needle & 10.00 & 10.00 \\
+QA (multi-hop) & 2.00 & 1.00 \\
+QA (single-hop) & 3.00 & 3.00 \\
+variable tracking & 1.00 & 1.20 \\
+\midrule
+\textbf{All (100)} & \textbf{64.02} & \textbf{60.95} \\
+Prefill speedup, median / mean (range) & 1.00\x & 1.40\x{} / 1.39\x{} (1.03--2.74\x) \\
+Mean read density & 100\,\% & 18.7\,\% \\
+\bottomrule
+\end{tabular}
+\caption{Llama-3.1-8B-Instruct, 100 new RULER cases at 128K tokens, sums of per-case scores. Ninety-four of the 100 speedups lie between 1.20 and 1.49; the four lowest are 1.03 to 1.07 and the two highest are 2.40 and 2.74. The dense
+scores on common-word extraction, QA and variable tracking are low for this model.}
+\label{tab:llama100}
+\end{table}
+
+The paired difference is $-3.07$ (dense 64.02, the method 60.95), with a 95\,\% cluster CI of $[-8.60, 1.50]$ (Table~\ref{tab:stats}) and MDE 5.38; three
+cases better, nine worse, 88 equal. The pre-registered non-inferiority margin is 5\,\% of the dense total, 3.20
+points. The lower end of the cluster interval is below $-3.20$ ($-8.60$), so \textbf{the method is not shown to be
+non-inferior to dense attention} on this model. The interval also includes zero, so a loss is not
+established either; the data are compatible with no loss and with a loss larger than the margin. This set is
+larger and fresh, so we give it more weight than the $+0.80$ obtained on the 20-case stress set
+(Appendix~\ref{sec:llama}). That interval also included zero.
+
+\paragraph{The nine losses.} Four are multi-query cases at 0.75 instead of 1.0, two of which show a list of
+values that repeats; two are multi-key cases (a wrong number, and a UUID whose first group differs from the
+target by a few characters while the rest matches as far as the output goes); one is a multi-hop question
+answered with the wrong entity; one is a variable-tracking case where dense attention received 0.2 and the
+method 0; one is a common-word case where dense attention received 0.1 and the method 0.
+
+\paragraph{Do the losses come from the attention path?} We reran the nine loss cases with the method's own code path
+and every page selected. The score equals the dense score on 9 of 9 cases; the output is token-identical to
+dense attention on 7 of 9, and on the other two (one common-word case and one multi-query case) it
+diverges later in the generated text, apparently because of the accumulation order in bf16 (not traced), with the same score. Rerunning the dense
+and the sparse arm reproduced the original outputs token for token on 9 of 9. The method's code path
+therefore reproduces the dense score on 9 of 9 cases (and the dense output token for token on 7 of 9) when it reads every page. This is consistent with the nine
+losses coming from the page selection rather than from the attention path; it does not rule out an error in the selection code itself.
+
+\paragraph{A scoring observation.} The official scorers are string matches. In the common-word case, the
+dense arm's score of 0.1 came from the word ``Note:'' in its text matching the target word ``note''; it
+did not list the common words. We did not change any score or the verdict.
+
+\subsection{Component ablation on Llama-3.1-8B-Instruct (20 cases)}
+\label{sec:ablate-llama}
+
+We ran the 20 cases of Appendix~\ref{sec:llama} with variants of the rule, with the read density matched to
+within 0.0024 of the full method ($18.6$--$18.8\,\%$ of the causal keys). This is a sign-only comparison:
+with 20 cases the MDE is about 4 points. The intervals in the table are single-case paired percentile bootstrap intervals of the summed score difference.
+
+\begin{table}[htbp]
+\centering
+\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lccc@{}}
+\toprule
+Variant & Score & Diff.\ to full [95\,\% CI] & B / W \\
+\midrule
+Geometric keys only & 12.63 & $-0.40$ $[-3.00, 1.80]$ & 1 / 1 \\
+Geometric + expansion & 13.03 & $0.00$ $[0.00, 0.00]$ & 0 / 0 \\
+Geometric + links & 13.28 & $+0.25$ $[0.00, 0.75]$ & 1 / 0 \\
+Full rule, \emph{random} hot keys & 13.03 & $0.00$ $[0.00, 0.00]$ & 0 / 0 \\
+\textbf{\methodv{} (full rule)} & \textbf{13.03} & & \\
+\midrule
+Dense attention & 12.23 & & \\
+\bottomrule
+\end{tabular}
+\caption{Llama-3.1-8B-Instruct, the 20 cases of Appendix~\ref{sec:llama}. B / W: cases better / worse than the full method. ``Geometric keys only'' has no expansion and no links. In the random variant the 128 hot
+keys of every segment are drawn at random with the same count. The full-method score reproduces the earlier
+run (13.03 in both).}
+\label{tab:ablate}
+\end{table}
+
+All variants are within 0.4 points of the full method, and each is within 1.05 points of dense attention
+(for example, the full method against dense: $+0.80$, cluster CI $[-0.60, 4.00]$). The variant with random keys
+in place of the geometric hot keys gives the same score as the full method, although its outputs differ from
+it on 8 of the 20 cases. We conclude only that the full method works on these cases. \textbf{The individual
+contributions of geometric selection, expansion and linking are not established on this sample.} Earlier
+statements in this report that a component was added to recover cases describe the development history
+(Appendix~\ref{sec:ablation}), not a measured effect. A test with more power on a task where the variants may differ
+follows in Appendix~\ref{sec:ablate-eq}.
+
+\subsection{Component value at equal density on multi-value and other sensitive cases}
+\label{sec:ablate-eq}
+
+The 20-case Llama ablation above (an earlier set, reused) could not separate the components. Two further tests give each arm
+the same measured read density as the full rule (mean read density 12.4\,\% of the causal keys on Qwen3.8-27B and
+16.9\,\% on Llama-3.1-8B-Instruct; the density of every variant is calibrated to the full rule per length bucket on CPU, and
+all arms run on the same machine with greedy decoding). Both are tests of superiority of the full rule over a variant
+(component value), not non-inferiority tests; the intervals are single-case paired bootstrap percentile intervals
+of the summed score difference (10,000 resamples), as in the running text and unlike the cluster intervals of Table~\ref{tab:stats}, and they are not corrected for the
+number of arms compared and not included in the Holm adjustment of Table~\ref{tab:stats}.
+
+\paragraph{Component ablation on sensitive cases.}
+We chose cases on which the method or its variants had shown sensitivity: on Qwen3.8-27B 14 cases (four at 128K from the development suite, one at 64K from an earlier set outside the development suite, eight multi-value cases at 524K, two of them from the development suite,
+and one multi-query case at 524K) and on Llama-3.1-8B-Instruct 7 cases. This is
+a selected sample, not a random one, and some Qwen cases are development cases. The arms are: geometric keys only with header and window (Geo); geometric keys
+and expansion without links (Geo+Exp); geometric keys and links without expansion (Geo+Link); the full rule with random instead of geometric
+hot keys (Random hot keys); and the full rule; dense attention is included for reference.
+
+\begin{table}[htbp]
+\centering
+\small
+\footnotesize\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}p{4.2cm}>{\centering\arraybackslash}p{1.2cm}>{\centering\arraybackslash}p{1.3cm}>{\centering\arraybackslash}p{3.5cm}>{\centering\arraybackslash}p{1.5cm}>{\raggedright\arraybackslash}p{2.3cm}@{}}
+\toprule
+Qwen3.8-27B, 14 cases & Score (sum) & Density (\%) & Arm $-$ full [95\,\% CI] & W / L / T & Interpretation \\
+\midrule
+Geometric keys only & 12.50 & 12.48 & $-1.00$ $[-2.75, 0.25]$ & 1 / 3 / 10 & inconclusive \\
+Geometric + expansion (no links) & 11.75 & 12.45 & $-1.75$ $[-3.25, -0.50]$ & 0 / 5 / 9 & \textbf{interval excludes 0} \\
+Geometric + links (no expansion) & 13.50 & 12.35 & $0.00$ $[-0.75, 0.75]$ & 1 / 1 / 12 & inconclusive \\
+Random hot keys & 13.00 & 12.44 & $-0.50$ $[-1.75, 0.50]$ & 1 / 2 / 11 & inconclusive \\
+\textbf{\methodv{} (full rule)} & \textbf{13.50} & 12.44 & & & \\
+Dense attention & 13.50 & 100 & & & \\
+\midrule
+Llama-3.1-8B-Instruct, 7 cases & Score (sum) & Density (\%) & Arm $-$ full [95\,\% CI] & W / L / T & Interpretation \\
+\midrule
+Geometric keys only & 5.75 & 16.93 & $+0.50$ $[0.00, 1.00]$ & 2 / 0 / 5 & inconclusive \\
+Geometric + expansion (no links) & 5.75 & 16.86 & $+0.50$ $[0.00, 1.00]$ & 2 / 0 / 5 & inconclusive \\
+Geometric + links (no expansion) & 5.75 & 16.66 & $+0.50$ $[-1.00, 1.50]$ & 4 / 1 / 2 & inconclusive \\
+Random hot keys & 5.75 & 16.86 & $+0.50$ $[0.00, 1.00]$ & 2 / 0 / 5 & inconclusive \\
+\textbf{\methodv{} (full rule)} & \textbf{5.25} & 16.86 & & & \\
+Dense attention & 5.75 & 100 & & & \\
+\bottomrule
+\end{tabular}
+\caption{Component ablation at equal read density on sensitive cases. W / L / T: cases on which the arm scores better than,
+worse than, or equal to the full rule. Maximum score is 14 and 7. Density: mean read density of the arm, pooled over the sampled layers of the run. The only interval that excludes zero is
+expansion without linking on Qwen, which is below the full rule (zero wins, five losses, exact sign test $p=0.0625$); the interval of the same variant against dense attention
+is $[-3.50, -0.25]$. On Llama ($n=7$) the point estimates favour the variants and all four intervals include zero (three end at zero), so no
+conclusion is drawn.}
+\label{tab:ablate-eq-x}
+\end{table}
+
+On Qwen3.8-27B the full rule equals dense attention on these 14 cases (13.50 both). The one result whose interval
+excludes zero is that expansion without linking is 1.75 points below the full rule (zero wins, five losses, nine ties; exact sign test $p=0.0625$).
+Linking improved scores on the selected Qwen cases (interval excludes zero; exact sign test $p=0.0625$).
+Linking without expansion matches the full rule, so on this sample the value of expansion is not shown. Random hot keys score 0.50 below the full rule, with an interval that includes zero.
+On Llama with seven cases nothing can be concluded.
+
+\paragraph{Geometric versus random hot keys on multi-value retrieval at 524K.}
+Because the random-key arm pointed in the same direction on the Qwen multi-value cases but was too small to settle, we
+ran a follow-up on 20 new RULER multi-value cases at 524K tokens on Qwen3.8-27B (fresh cases, not used in any earlier experiment),
+comparing the full rule with the full rule whose 128 hot keys per segment are random, at equal read density.
+
+\begin{table}[htbp]
+\centering
+\small
+\setlength{\tabcolsep}{4pt}
+\footnotesize
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{3.0cm}r>{\centering\arraybackslash}p{3.2cm}p{1.5cm}p{1.2cm}p{2.6cm}@{}}
+\toprule
+Case set & $n$ & Random $-$ full (sum) [95\,\% CI] & W / L / T & Exact sign test $p$ & Interpretation \\
+\midrule
+Primary (new cases) & 20 & $-2.50$ $[-4.50, -0.50]$ & 2 / 9 / 9 & 0.065 & CI excludes 0; sign test did not reach 0.05 \\
+Earlier multi-value cases & 8 & $-0.50$ $[-1.75, 0.50]$ & 1 / 2 / 5 & 1.0 & inconclusive \\
+Pooled & 28 & $-3.00$ $[-5.25, -0.75]$ & 3 / 11 / 14 & 0.057 & CI excludes 0; sign test did not reach 0.05 \\
+\bottomrule
+\end{tabular}
+\caption{Random versus geometric hot keys, equal density, RULER multi-value, 524K, Qwen3.8-27B. Scores are summed over cases
+(maximum equals $n$). W / L / T refer to the random variant. The exact two-sided sign test is a binomial test on the
+cases with a difference (2 against 9; 3 against 11; 1 against 2). Read density at the verification layers, primary set: 8.85\,\% for both arms (full rule 8.853\,\%, random-key arm 8.853\,\%).}
+\label{tab:rand-eq}
+\end{table}
+
+On the primary set the full rule scores 17.50 and the random variant 15.00 of 20. The full rule recovers 70 of the 80 target values and the random
+variant 60 of 80. The failure mode of the random variant is lists that stop early, with fewer values listed than targets (12 cases against 9
+for the full rule). The 95\,\% interval excludes zero and the random variant loses nine cases against two, and the exact sign test
+($p=0.065$) did not reach 0.05. The upper end of the interval, $-0.50$,
+is also small; we do not show that the gain exceeds 5\,\% of the full-rule total. The pooled 28 cases give the same direction ($-3.00$,
+$p=0.057$), but they contain the eight earlier cases and are not independent of the ablation above.
+
+\paragraph{What this establishes.}
+On multi-value retrieval at 524K on Qwen3.8-27B, the full rule scored higher than the random-key variant of the same count at the same read density (primary set, 20 cases):
+the interval excludes zero and the exact sign test gave $p=0.065$. This is one task type and one model; we did not see it on Llama-3.1-8B-Instruct
+at 128K, where the 20-case ablation of Table~\ref{tab:ablate} gives a tie (and the seven-case ablation above is inconclusive). On Qwen,
+linking improved scores when expansion was used. These are the first component-level intervals that exclude zero; the scope of both is stated in Appendix~\ref{sec:limits-x}.
+
+\subsection{Attention mass kept by the selected keys}
+\label{sec:mass}
+
+For six Llama prompts (one of each of six RULER task types, 90,661 to 130,252 tokens) we computed, for 512
+sampled query rows per prompt, all 32 heads and all 32 layers, the share of the true attention mass held by
+three key sets of equal size: the 128 geometric hot keys per segment, 128 random keys per segment, and the
+128 keys with the largest norm per segment. The ``far'' column is the share held by all keys outside the header
+and the local window; it is the ceiling for the three sets. Layers are grouped as 0--10, 11--21 and 22--31.
+
+\begin{table}[htbp]
+\centering
+\small
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}lccccrr@{}}
+\toprule
+Layers & Hot & Random & Largest norm & All far & Hot $-$ random [95\,\% CI] & Hot $-$ norm [95\,\% CI] \\
+\midrule
+0--10  & 0.0078 & 0.0046 & 0.0015 & 0.1458 & 0.0032 [0.0011, 0.0051] & 0.0062 [0.0041, 0.0083] \\
+11--21 & 0.0215 & 0.0050 & 0.0013 & 0.1582 & 0.0165 [0.0113, 0.0239] & 0.0202 [0.0146, 0.0282] \\
+22--31 & 0.0239 & 0.0041 & 0.0007 & 0.1352 & 0.0198 [0.0139, 0.0259] & 0.0232 [0.0167, 0.0296] \\
+All    & 0.0175 & 0.0046 & 0.0012 & 0.1467 & 0.0129 [0.0095, 0.0167] & 0.0163 [0.0125, 0.0205] \\
+\bottomrule
+\end{tabular}
+\caption{Share of the true attention mass (0 to 1) held by 128 keys per segment, by selection rule. Intervals
+are percentile bootstrap intervals over the six prompts of the paired difference; they are the conservative
+reading, because the 512 rows of one prompt are not independent. The hot keys are above both comparison sets
+in 6 of 6 prompts in the middle and last layer groups, and in 5 of 6 (random) and 6 of 6 (largest norm)
+in the first group.}
+\label{tab:mass}
+\end{table}
+
+At equal count the geometric hot keys hold more of the attention mass than random keys and than the
+largest-norm keys in every layer group, and the prompt-level intervals of the differences exclude zero.
+The share is small in absolute terms: over all layers the hot keys hold 1.75\,\% of the mass, out of 14.67\,\% that
+lies in the far region. This supports the premise of the geometric rule, that far keys with large deviations from the segment mean carry more mass than arbitrary far keys. It does not show that this advantage matters for
+answers: in the 20-case Llama ablation above, random keys in place of the hot keys give the same score; on multi-value
+retrieval at 524K on Qwen the geometric keys scored higher than random ones in a small test (Appendix~\ref{sec:ablate-eq}).
+
+\subsubsection{Empirical check with the six-prompt attention-mass measurement}
+\label{sec:geom-empirical}
+
+The measurement of Appendix~\ref{sec:mass} (six Llama prompts, 512 sampled rows, 32 heads, 32 layers, 128 keys per
+segment) is reused unchanged. We re-express it in the two quantities that the theory predicts. The ``far'' share
+is the ceiling for any set of far keys. A set of 128 keys per segment of 4,096 keys holds about $3.1\,\%$ of the far keys, so
+the random-equivalence value for the mass share is $3.1\,\%$ of the far mass.
+
+\begin{table}[htbp]
+\centering
+\small
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+Layers & Far mass & Hot / far & Random / far & Norm / far & Hot / random & Hot / norm \\
+\midrule
+0--10  & 0.1458 & 5.3\,\%  & 3.2\,\% & 1.0\,\% & 1.7  & 5.2 \\
+11--21 & 0.1582 & 13.6\,\% & 3.2\,\% & 0.8\,\% & 4.3  & 16.5 \\
+22--31 & 0.1352 & 17.7\,\% & 3.0\,\% & 0.5\,\% & 5.8  & 34.1 \\
+All    & 0.1467 & 11.9\,\% & 3.1\,\% & 0.8\,\% & 3.8  & 14.6 \\
+\bottomrule
+\end{tabular}
+\caption{Re-expression of Table~\ref{tab:mass}: share of the far mass held by 128 keys per segment, selected by
+distance from the segment mean (hot), at random, or by largest norm. The same six prompts and rows; no new
+measurement.}
+\label{tab:geom-mass-ratio}
+\end{table}
+
+What the table says, and what it does not:
+\begin{itemize}
+  \item The random set holds $3.0$ to $3.2\,\%$ of the far mass in every group, which is the value $m/n=3.1\,\%$
+        that symmetry gives. This is a consistency check of the measurement: the unbiased baseline behaves as the
+        derivation requires.
+  \item The hot keys hold $3.8$ times the random share overall, but the factor depends strongly on depth:
+        $1.7$ in layers 0--10 and $5.8$ in layers 22--31. Conditions 1 and 2 above predict a small advantage where
+        attention is diffuse; the early layers are the most diffuse groups in this measurement, which is
+        consistent with the prediction, but we did not measure logit ranges and so do not claim the cause.
+  \item The largest-norm keys hold $0.8\,\%$ of the far mass, about a quarter of the random share overall and between about a sixth and a third of it in each layer group (0.5 to 1.0\,\% against 3.0 to 3.2\,\%). This is an instance of condition 3: a large key norm is a worse selector than chance in the far
+        region. The distance rule removes the shared direction (relation to the norm rule, above) and behaves differently.
+  \item The hot keys still hold only $11.9\,\%$ of the far mass, and only $1.75\,\%$ of the total. The bound of
+        step 2 and the isolation assumption both predict a small share when the budget is fixed per segment.
+  \item The intervals in Table~\ref{tab:mass} are over six prompts. The measurement says that the \emph{mass}
+        advantage exists in this sample. It does not say that mass retained is what the answer needs; random hot keys
+        and distance-selected hot keys gave the same task score on 20 Llama cases, while on multi-value retrieval at 524K on Qwen
+        the geometric keys scored higher (Appendix~\ref{sec:ablate-eq}).
+\end{itemize}
+
+\paragraph{Not measured (and therefore not claimed).} (a) The correlation between $\lVert d_i\rVert$ and the true
+per-key mass, and between $d_i^\top\Sigma d_i$ and the true per-key mass; (b) the spectrum of $\Sigma$ per layer
+(effective rank, $\kappa$); (c) the logit range $\varepsilon$ per head; (d) the fraction of $\lVert d_i\rVert^2$
+that lies in the dominant query eigenspace for hot keys against other keys (condition 3 tested directly); (e) a
+query-aware variant (ranking by $d_i^\top\Sigma d_i$, and its truncation to the top eigenvectors) against the distance rule at equal
+count. Under assumption A1, the derivation predicts that the exact $d_i^\top\Sigma d_i$ ranking cannot lose to the distance rule on the second-order objective, and that
+a truncation to the top eigenvectors approaches it wherever (b) shows low effective rank; whether either helps task quality is open.
+
+\section{Summary of quality comparisons}
+
+\begin{table}[htbp]
+\centering
+\small
+\setlength{\tabcolsep}{3pt}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{@{}lrrrrrl@{}}
+\toprule
+Comparison & $n$ & Diff. & 95\,\% CI (cluster) & $p$ (sign) & $p$ (Holm) & Meets 5\,\% margin \\
+\midrule
+Qwen 64 (dev): \method{} $-$ dense & 64 & $-0.75$ & $[-4.00, +1.00]$ & 1.000 & 1.000 & no \\
+Qwen 64 (dev): \method{} $-$ earlier baseline & 64 & $+2.00$ & $[-1.50, +5.50]$ & 0.125 & 1.000 & -- \\
+Qwen 64 (dev): \method{} $-$ geometric + expansion & 64 & $+1.00$ & $[+0.00, +2.25]$ & 0.250 & 1.000 & -- \\
+Qwen 64 (dev): \method{} $-$ linking ($R_{\max}{=}16$) & 64 & $+1.00$ & $[+0.00, +3.00]$ & 1.000 & 1.000 & -- \\
+\midrule
+Qwen 32K--128K (earlier): \method{} $-$ dense & 312 & $-3.20$ & $[-8.60, +0.00]$ & 0.031 & 0.531 & yes \\
+Qwen 32K--128K (earlier): BFLA $-$ dense & 312 & $-2.67$ & $[-7.40, +0.67]$ & 0.289 & 1.000 & yes \\
+Qwen 32K--128K (earlier): \method{} $-$ BFLA & 312 & $-0.53$ & $[-4.70, +2.70]$ & 0.754 & 1.000 & yes \\
+\midrule
+Qwen 524K (16, dev): \method{} $-$ dense & 16 & $+0.25$ & $[+0.00, +1.00]$ & 1.000 & 1.000 & yes ($n<30$) \\
+Qwen 524K (16, dev): BFLA $-$ dense & 16 & $-2.00$ & $[-5.00, +0.00]$ & 0.250 & 1.000 & no ($n<30$) \\
+Qwen 524K (16, dev): \method{} $-$ BFLA & 16 & $+2.25$ & $[+0.00, +5.75]$ & 0.250 & 1.000 & yes ($n<30$) \\
+\midrule
+Llama 128K (20, earlier): \method{} $-$ dense & 20 & $+0.80$ & $[-0.60, +4.00]$ & 1.000 & 1.000 & yes ($n<30$) \\
+\midrule
+Qwen 524K, 80 (fresh): \method{} $-$ dense & 80 & $-2.50$ & $[-9.00, +3.00]$ & 0.508 & 1.000 & no \\
+Qwen 524K, 80 (fresh): \method{} $-$ BFLA & 80 & $+4.40$ & $[-5.75, +17.75]$ & 0.021 & 0.383 & no \\
+Qwen 524K, 80 (fresh): BFLA $-$ dense & 80 & $-6.90$ & $[-18.45, +1.00]$ & 0.002 & 0.035$^\dagger$ & no \\
+Llama 128K, 100 (fresh): \method{} $-$ dense & 100 & $-3.07$ & $[-8.60, +1.50]$ & 0.146 & 1.000 & no \\
+\midrule
+Inkling-2-Mini (earlier): \method{} $-$ dense (all) & 30 & $+4.50$ & $[+1.13, +8.15]$ & 0.109 & 1.000 & yes$^\ast$ (not claimed) \\
+\quad LongBench v2 & 10 & $+0.00$ & $[+0.00, +0.00]$ & 1.000 & 1.000 & yes ($n<30$) \\
+\quad MRCR v2 & 10 & $+2.50$ & $[+0.12, +5.05]$ & 0.289 & 1.000 & yes ($n<30$) \\
+\quad AA-LCR v1.1 & 10 & $+2.00$ & $[+0.00, +5.00]$ & 0.500 & 1.000 & yes ($n<30$) \\
+\bottomrule
+\end{tabular}}
+\caption{Paired comparisons of summed per-case scores. Set: dev = development suite (used to choose constants); earlier = fixed before outputs were seen, not used to choose constants and not fresh; fresh = locked before the runs and disjoint from earlier sets. CI: two-stage cluster bootstrap (task types, then cases; Inkling-2-Mini:
+cases within benchmark), 10,000 resamples; the three development-variant rows of the Qwen 64 block have no stored task labels
+and use single-case resampling. $p$ (sign): exact two-sided sign test on discordant pairs. $p$ (Holm): Holm adjustment over all 19
+rows; $^\dagger$ adjusted $p<0.05$. Margin: 5\,\% of the reference arm's total; ``yes'' when the lower end of the interval lies
+above minus the margin, ``no'' otherwise; ``($n<30$)'' marks sets too small to rely on the check. Differences are in summed-score points. $^\ast$For Inkling-2-Mini the interval ignores decoding
+randomness (one sample at temperature 1.0), so we do not claim non-inferiority.}
+\label{tab:stats}
+\end{table}
+
+Taken together: on the 312 RULER prompts at 32K--128K, \methodv{} is non-inferior to dense attention at the 5\,\% margin
+(difference $-3.20$, cluster interval $[-8.60, 0.00]$, margin $14.97$; a prespecified 5\,\% relative margin motivated by accuracy losses reported for published methods). On the fresh Qwen set at 524K the interval
+$[-9.00, 3.00]$ has its lower end below $-3.25$ (minus the margin), so non-inferiority is not shown and no difference is statistically established. On the fresh Llama
+set at 128K it is not shown either (difference $-3.07$, interval $[-8.60, 1.50]$, margin $3.20$). Both sets were too small for
+the margin: about 520 to 840 cases per arm are needed for $80\,\%$ power at a true loss of 0 to 1\,\% (registered power calculation with the design effect of the case clustering). Of the 19 comparisons, only one survives the Holm
+adjustment: BFLA is below dense attention on the fresh 524K set (difference $-6.90$, one case better and 13 worse, adjusted
+$p=0.035$). No difference between \methodv{} and dense attention is established in either direction.
+Against BFLA at 524K, \methodv{} is ahead on both the development suite and the fresh cases, with intervals that
+reach or include zero.
+
+\section{Summary of speed}
+
+Table~\ref{tab:speed} of Part I gives the whole-model prefill speedups for all models and the two fresh sets; it is not repeated here.
+
+The benefit is a long-context benefit. On Inkling-2-Mini the sparse path was slower than dense
+attention at 15K--17K tokens (0.86--0.88\x{}), and the crossover lies between about 16K and 64K tokens depending on the model, so a deployment should enable it only above a
+length threshold. The speedup grows with length because the fixed dense parts shrink as a share of the
+prompt while the far context is read at a few percent density.
+
+\section{Extended related work}\label{sec:related-x}
+
+The paragraphs on KV selection and eviction and on repetition, copying and induction heads are the same as in Section~\ref{sec:related} of Part I and are not repeated here.
+
+\paragraph{Key-norm and key-diversity criteria.}
+Devoto et al.~\cite{l2norm} compress the cache by the $L_2$ norm of the keys, motivated by the observation that low-norm
+keys tend to receive high attention. KeyDiff~\cite{keydiff} evicts by key similarity and retains keys that are least
+similar to the others. \method{}'s hot keys are close in spirit to the latter: a query-independent score on key geometry.
+KeyDiff differs in purpose (read selection at prefill versus eviction), in the reference point (the mean key of each
+4096-token segment), and in that the selected keys are packed into a page so that the unmodified kernel can read them.
+
+The closest prior work for the hot-key component is ManifoldKV~\cite{manifoldkv}, a training-free KV-cache eviction method. It scores each key by its Euclidean distance to the key centroid, $s_i=\lVert k_i-\mu\rVert_2$, argues against KeyDiff's cosine distance because cosine ignores radial (norm) deviation, keeps the top-scoring tokens and permanently evicts the rest, so later generation attends only to the kept tokens. At 64K tokens and beyond it identifies a ``centroid dilution'' problem and introduces WindowedManifoldKV, which uses local centroids over sliding windows (a window of 4,096 tokens worked best); it is evaluated on RULER, NIAH, LongBench, HELMET and InfiniteBench with several 8B-class models. Its scoring rule, a Euclidean distance from a local 4K-window key mean, is essentially the same rule as our hot-key selection (distance from the 4,096-token segment mean), and we do not claim the rule as new. The differences are in how it is used. (a) \emph{Use:} ManifoldKV evicts tokens from the cache for decoding; \method{} keeps the full KV cache and uses the rule only to choose which distant keys each prefill tile reads, so nothing is dropped and later layers and steps can still read every key. (b) \emph{Budget:} ManifoldKV keeps 50--80\,\% of the tokens (compression ratios of 20--50\,\%); \method{} keeps 128 keys per 4,096-token segment (about 3\,\%) as one of five key sets, alongside the header, the local window, query-scored expansion and n-gram links. (c) \emph{Target:} decode-memory reduction versus prefill-compute reduction at 128K--524K tokens. (d) \emph{Analysis:} Appendix~\ref{sec:geom-theory} gives our own derivation of why mean-distance keys can carry softmax mass (cancellation of the segment mean) and the conditions under which they carry no more than random keys; we describe that derivation as ours and make no comparison with the analysis in the ManifoldKV paper. We did not run ManifoldKV in our harness.
+
+\paragraph{Trained and natively sparse attention.}
+SeerAttention~\cite{seerattention} learns a gate for block sparsity; NSA~\cite{nsa} and MoBA~\cite{moba} train models whose
+attention is sparse by construction. They need training or fine-tuning, which \method{} does not, and they are
+not directly comparable on an existing checkpoint.
+
+\paragraph{Random, window and global patterns.}
+Longformer~\cite{longformer} and BigBird~\cite{bigbird} combine local windows, global tokens and, in BigBird, random
+connections, and train with them. BigBird is the closest precedent for our random expansion: the random part
+guards against what the fixed pattern misses. Our version is applied without training, draws random \emph{units}
+rather than random keys, and spends the random choice on query-scored pages.
+
+\paragraph{Prefill-specific sparse attention.}
+MInference~\cite{minference} assigns a sparse pattern per head from an offline search. FlexPrefill~\cite{flexprefill} selects between a
+query-aware and a structured pattern per head and input. SampleAttention~\cite{sampleattention} samples queries to estimate
+column importance. XAttention~\cite{xattention} scores blocks by antidiagonal sums. BFLA~\cite{bfla} selects key blocks with
+a deterministic indexer inside a dedicated kernel and shares selections across query tiles. Star Attention~\cite{starattention} splits
+the context into blocks with local attention in the first phase and a global phase for the query. All of
+these either estimate attention to decide what to read, or need a kernel or a different execution scheme.
+
+\paragraph{Chunked prefill and prefix caching.}
+Chunked prefill~\cite{sarathiserve} and paged memory management~\cite{vllm} are the serving setting in which our rule runs;
+prefix caching~\cite{sglang,vllm} reuses the state of a shared prefix. Our rule's selection in a tile
+may depend on tokens inside the same tile, so reuse of a cached prefix is not guaranteed to reproduce the
+same selection; Appendix~\ref{sec:limits-x} states this.
+
+\begin{table}[htbp]
+\centering\footnotesize
+\caption{Related methods and what we ran. Only one external method was run in our harness; all other comparisons are
+open work.}
+\label{tab:related-run}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{3.3cm}>{\raggedright\arraybackslash}p{5.4cm}>{\raggedright\arraybackslash}p{2.7cm}>{\raggedright\arraybackslash}p{3.3cm}@{}}
+\toprule
+Family & Methods & Run in our harness? & Note\\
+\midrule
+KV selection / eviction & StreamingLLM, H$_2$O, SnapKV, Quest, DuoAttention & not run & decode-cache methods\\
+Key norm / diversity & L2-norm, KeyDiff, ManifoldKV & not run & ManifoldKV (windowed) is the closest to hot keys\\
+Trained / native sparse & SeerAttention, NSA, MoBA & not run & need training\\
+Random + window + global & Longformer, BigBird & not run & trained patterns\\
+Repetition / copying & prompt lookup, LLMA, induction heads & not run & decoding or analysis\\
+Prefill sparse & MInference, FlexPrefill, SampleAttention, XAttention & not run & training-free\\
+Prefill, kernel-level & BFLA & \textbf{run} (same harness) & Qwen3.8-27B sets only\\
+Prefill, other scheme & Star Attention & not run & different execution\\
+Serving: chunked prefill & chunked prefill (Sarathi-Serve, vLLM) & used (32,768-row chunks), not compared & setting\\
+Serving: prefix caching & prefix caching (SGLang, vLLM) & not supported (Appendix~\ref{sec:limits-x}) & see Limitations\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The comparison with the pattern-based methods in one harness is listed as open work in Appendix~\ref{sec:community}.
+
+\section{Complete limitations}
+\label{sec:limits-x}
+
+\begin{enumerate}
+  \item \textbf{Scope of the evidence.} The value of the individual components is only partly shown
+        (Appendices~\ref{sec:ablate-llama} and~\ref{sec:ablate-eq}): geometric hot keys scored higher than random keys at equal density on
+        multi-value retrieval at 524K on one model, and linking improved scores on selected Qwen3.8-27B cases, both on small
+        samples; the other component comparisons are inconclusive. The claim is about the combination as measured.
+  \item \textbf{Small samples.} Between 7 and 312 cases per quality comparison (7 and 14 selected cases in the equal-density ablations; 312 prompts for RULER at
+        32K--128K). Most confidence intervals include zero, and every reported statistical comparison with fewer than 30 cases
+        is inconclusive for non-inferiority. Even with 80 and 100 cases the minimum detectable effects are
+        6.71 and 5.38 points, larger than the 5\,\% margin (3.25 points on the 80-case Qwen set and 3.20 points on the 100-case Llama set).
+  \item \textbf{Non-inferiority on Llama-3.1-8B-Instruct is not shown.} On 100 fresh RULER cases at 128K the
+        method scores 3.07 points below dense attention (cluster CI $[-8.60, 1.50]$) against a pre-registered
+        margin of 3.20. On Qwen3.8-27B at 524K, 80 fresh cases give $-2.50$ (cluster CI $[-9.00, 3.00]$), no
+        statistically established difference; non-inferiority is not shown there either, and the set is too small to resolve the 5\,\% margin (3.25 points). The $+0.80$ on the 20-case Llama stress set should not be read
+        as evidence of parity.
+  \item \textbf{Component contributions are only partly established.} In a 20-case Llama ablation all variants lie
+        within 0.4 points of the full method, and random keys in place of the geometric hot keys give the same
+        score. Equal-density tests show that random hot keys score 2.5 points lower on 20 new multi-value cases at 524K on
+        Qwen3.8-27B (CI $[-4.5,-0.5]$, sign test $p=0.065$, one task type, one model, not seen on Llama at 128K) and that
+        expansion without linking is 1.75 below the full method on 14 selected Qwen cases (CI $[-3.25,-0.50]$, sign test $p=0.0625$); the 7-case Llama ablation is
+        inconclusive. The effects are small-sample, selected-case and unadjusted for multiple comparisons. Expansion and
+        the 50\,\% draw have no demonstrated value of their own. The reasons given for each component come from the development suite.
+  \item \textbf{Statistical method.} The intervals of Table~\ref{tab:stats} resample task types and then cases;
+        the single-case intervals of Appendix~\ref{app:single} and of the ablation tests ignore the correlation between cases built from the same
+        task generator. None includes decoding randomness (relevant for Inkling-2-Mini). The 5\,\% relative margin is prespecified and motivated by accuracy losses reported for published methods; no published method states a
+        formal margin, and the margin is the main assumption behind every non-inferiority statement.
+  \item \textbf{Tile-level causality and prefix caching.} The key set of a row can depend on up to 127 later rows of its tile,
+        and the expansion mask depends on prompt length (Appendix~\ref{sec:causality}). Tile-level dependencies do not prevent generation from a full prompt, but may change outputs relative to strictly causal processing; our quality numbers measure that effect directly. Prefix caching and causal perplexity are not supported: a shared prefix can be processed differently in prompts of
+        different length (9\,\% of shared units in one test), and the dense tail of a shorter prompt is
+        sparse in a longer one.
+        A fully causal selection rule, in which the selection for each tile uses only earlier tokens and so supports prefix caching and causal perplexity, is left to future work (see \texttt{OPEN\_EXPERIMENTS.md}).
+  \item \textbf{Counting and ordinal tasks.} When the answer depends on counting many repeated items
+        (for example ``the sixth occurrence''), reaching every occurrence through links is not enough.
+        In one analysed MRCR case, linking alone reached all 28 earlier instances and the model still
+        miscounted the ordinal in seven of eight variants; dense attention answered seven of eight correctly.
+  \item \textbf{A persistent multi-hop loss.} One multi-hop question at 128K is lost on Qwen3.8-27B by every
+        variant that uses stochastic expansion.
+  \item \textbf{Aggregation over the whole context.} On RULER common-word extraction at 128K, three
+        prompts scored 0.9 instead of 1.0.
+  \item \textbf{Exact copying of unique high-entropy strings on all-sparse models.} An earlier variant
+        produced a spliced identifier on Llama-3.1-8B-Instruct. \methodv{} answers that case correctly, but one
+        case is not evidence that the risk is gone: among the nine losses on the 100 fresh Llama cases are
+        multi-key cases with a wrong number or a UUID that differs from the target by a few characters,
+        and on Qwen3.8-27B at 524K two of three multi-key losses give a different UUID. Long code and
+        tables have not been measured.
+  \item \textbf{Short prompts are slower.} On Inkling-2-Mini at 15K--17K tokens the sparse path was slower than dense attention; the crossover lies between about 16K and 64K tokens depending on the model.
+  \item \textbf{Prefill only.} The decoding attention mechanism is dense and unmodified, and generated outputs may differ because prefill states differ; for sufficiently long outputs, total latency can be dominated by decoding.
+  \item \textbf{Sampling noise on Inkling-2-Mini.} One sample per case at temperature 1.0.
+  \item \textbf{Baselines.} BFLA was run in our harness, not its own. Pattern-based methods were not run.
+  \item \textbf{Unoptimised selection.} Host-side $n$-gram hashing and per-unit page tables are
+        straightforward implementations.
+  \item \textbf{Development history.} The constants were chosen while looking at the Qwen3.8-27B cases, and some design decisions also drew on diagnostic runs on Inkling-2-Mini (Appendix~\ref{sec:ablation}), so the Inkling-2-Mini result may not be independent of the design;
+        the 64-case suite is therefore not an independent test for Inkling-2-Mini. The Inkling-2-Mini and
+        Llama runs and the fresh cases of Appendix~\ref{sec:fresh-results} used the frozen configuration.
+  \item \textbf{Scoring.} The RULER scorers match strings. On the fresh Llama set one dense score of 0.1 on a
+        common-word case came from the word ``Note:'' matching the target word ``note'', and several
+        sparse losses are near-copies of the target. We kept all official scores.
+  \item \textbf{Numerical checks.} The synthetic equivalence check was amended before the runs, because its
+        original tolerance was below the empirical numerical error floor (bf16) of native dense attention (Appendix~\ref{sec:method}, Implementation).
+        An end-to-end last-logit check on Qwen3.8-27B at 524K measured a relative error of 0.030 and was
+        not used; we have no end-to-end equivalence statement for Qwen3.8-27B.
+  \item \textbf{Geometric rule: a second-order argument.} The derivation of Appendix~\ref{sec:geom-theory} treats a segment
+        in isolation and assumes that the first-order term vanishes (A1) and that queries are roughly isotropic (A2), under which the distance ordering is the best query-independent ranking (to second order);
+        real queries are not isotropic. Four failure conditions are stated in Appendix~\ref{sec:geom-failure}, and the
+        quantities listed there (per-key mass correlation, query spectrum, logit range, a query-aware
+        variant at equal count) have not been measured.
+  \item \textbf{Bounded asymptotic gain and unmeasured memory.} By the page-count rules of Appendix~\ref{sec:complexity} the
+        read density decreases with context length and stays above about 9\,\% below about 2.2M tokens with the full link budget (formula; 9.1\,\% measured at 524K), and tends to about 6\,\% beyond that length (or without link pages), so the attention work stays quadratic and falls
+        by at most about 11 times in that range (about 16 times is approached only beyond it); the whole-model speedup is smaller still. The memory
+        figures of that section are formula values; peak GPU memory was not measured.
+  \item \textbf{Speculative-decoding pilots.} The two pilot appendices report one case per context (three cases) and one run per arm.
+        They show that the pieces compose and what the speed is; they do not measure quality. In both,
+        quality evidence is negative or absent: at 500K on Qwen3.8-27B the method scores 0.088 against 0.290
+        for dense attention on the one case, and on Inkling-2-Mini with speculative decoding one of three cases
+        looped and scored 0.
+\end{enumerate}
+
+\section{Open experiments and call for community replication}
+\label{sec:open}\label{sec:community}
+
+As an independent researcher with limited computational and financial resources, I was unable to conduct certain
+large-scale experiments within the scope of this work. To promote transparency, reproducibility, and collaborative
+scientific progress, the accompanying GitHub repository includes a dedicated section outlining experiments that remain
+to be conducted. This report is released as v0.1.0 so that others can test the method before a larger study is made.
+Researchers and practitioners with access to additional computational resources are invited to
+independently reproduce, validate, challenge, and extend the reported findings, with positive or negative results. All contributions will be appropriately
+acknowledged, with substantial scientific contributions considered for co-authorship in future versions.
+
+Table~\ref{tab:open} lists the main open experiments; the limitations they address are listed in Appendix~\ref{sec:limits-x}. Compute is a rough estimate in GPU-hours on an H200-class
+GPU, for the full-size run; a smaller pilot of most items costs one to two GPU-hours. The repository file
+\texttt{OPEN\_EXPERIMENTS.md} gives for each item the setup, the cases, the arms, what result would confirm or challenge this
+report, and how to report back.
+
+{\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{4.3cm}>{\raggedright\arraybackslash}p{8.0cm}>{\raggedright\arraybackslash}p{2.9cm}@{}}
+\caption{Open experiments. GPU-hours are rough estimates for the full-size run.}\label{tab:open}\\
+\toprule
+Experiment & Why it matters & Rough compute\\
+\midrule
+\endfirsthead
+\toprule
+Experiment & Why it matters & Rough compute\\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+Powered non-inferiority run on Llama-3.1-8B-Instruct at 128K (520 to 840 fresh cases per arm, dense and sparse)
+ & Non-inferiority is not shown on the 100-case set; 520 to 840 cases per arm are needed for 80\,\% power against the 5\,\% margin (registered power calculation with the design effect of the case clustering). & about 10 GPU-h\\
+Powered run on Qwen3.8-27B at 524K (520 to 840 fresh cases per arm, dense, \methodv{}, BFLA)
+ & Same question at the length where the speedup is largest. & about 30 GPU-h\\
+Powered component tests (random keys, expansion alternatives, no-link) on 100 Llama and 80 Qwen cases
+ & Component value is only partly shown on small samples (Appendix~\ref{sec:ablate-eq}). & about 15 GPU-h\\
+More multi-value cases at 524K (about 40 further cases)
+ & Would provide stronger evidence for the geometric-versus-random result or refute it. & about 2 GPU-h\\
+Baselines not run: MInference, FlexPrefill, XAttention, SampleAttention, in one harness
+ & Only one competing method was compared; the others need ports to the head size of these models. & about 30 GPU-h\\
+Quality--time curves at several operating points per method
+ & A single operating point hides the trade-off against other methods. & about 25 GPU-h\\
+Seeds of the expansion draw (5 seeds)
+ & The only random element of the selection; per-case flip rate and variance are not measured. & about 12 GPU-h\\
+Adversarial cases (misleading repeats, near-identical identifiers, non-salient needles)
+ & Tests the stated failure conditions of the geometric and linking rules. & about 8 GPU-h\\
+Peak memory and per-component time
+ & Memory figures here are formulas, and the selection cost is only partly broken down. & about 1 GPU-h\\
+Throughput and latency under concurrency in a serving stack
+ & Single-sequence speedups may not carry over to batched serving. & about 9 GPU-h\\
+More models, especially all-global-attention models above 8B, and other GPUs
+ & Generality is shown on three models and one GPU type. & about 6--10 GPU-h\\
+Realistic domains: code repositories, tables, logs, multi-turn history, multilingual text
+ & The evidence is on synthetic and benchmark prompts. & about 9 GPU-h\\
+Independent reproduction of the main tables by an independent research group
+ & The strongest check of the whole report. & about 13 GPU-h\\
+\end{longtable}}
+
+Replication of any table (with more cases and greedy decoding or repeated samples), other models, other baselines in one harness, other domains, ablations of the constants and
+of the choice to expand random units, failure hunting, and engineering work such as a faster selection path and a length-threshold policy for serving are all covered by the table above.
+Code, case lists and per-case results are available at
+\url{https://github.com/fsn007fsn007/sculptattention}; please report results through the repository's issue tracker.
+
+\section{Extended conclusion}
+
+\methodv{} is a single, training-free prefill rule that reads a few percent of the far context through
+three selections: geometric (which keys stand out, by an existing distance-from-mean score used here as a read selector), stochastic expansion by query-scored pages (what some
+queries ask for) and structural (what the text itself repeats). With the same constants on three
+architectures it stayed close to dense attention on the cases we ran: within a 5\,\% non-inferiority
+margin on 312 RULER prompts (Qwen3.8-27B, Table~\ref{tab:stats}; a prespecified 5\,\% relative margin motivated by accuracy losses reported for published methods), and inconclusive on the smaller sets.
+On the fresh sets, the method shows no statistically established difference from dense attention on
+80 cases at 524K on Qwen3.8-27B ($-2.50$), and on 100 cases at 128K on Llama-3.1-8B-Instruct it is 3.07 points
+below, so the pre-registered non-inferiority is not shown; both intervals include zero. Equal-density component tests
+give partial evidence of value: geometric hot keys scored higher than random keys on multi-value retrieval at 524K on Qwen3.8-27B (one task type and one model; interval excludes zero,
+exact sign test $p=0.065$, unadjusted for multiple comparisons), and linking improved scores on the selected Qwen cases (interval excludes zero; exact sign test $p=0.0625$); the other comparisons are inconclusive. Prefill speedups were about 1.2--1.5\x{}
+at 128K, 1.8--1.9\x{} at 524K on Qwen3.8-27B and up to 4.2--4.3\x{} near 660K on a hybrid model. The evidence is
+preliminary and the known failure cases are listed. We hope the community will help establish where the
+method holds and where it does not.
+
+\section{Exploratory pilot: combination with speculative decoding on Qwen3.8-27B}
+\label{app:spec}
+
+This appendix is an exploratory pilot, not a measurement of quality. There is \textbf{one case per context, one
+run per arm}. Decoding is greedy with 128 output tokens, batch size 1, on one H200 with bf16, in a research
+harness with a preallocated key--value cache. The contexts are 30,080, 120,015 and 500,528 tokens. The four arms are
+dense attention, \methodv{}, and each of the two with DFlash speculative decoding~\cite{dflash}, whose drafter is
+used unmodified.
+
+\begin{table}[htbp]
+\centering
+\small
+\begin{tabular}{@{}rlcccc@{}}
+\toprule
+Context & Arm & Score & Prefill (s) & Total (s) & Total speedup \\
+\midrule
+30,080 & dense & 0.699 & 3.24 & 9.70 & 1.00\x \\
+ & \methodv{} & 0.699 & 3.42 & 9.91 & 0.98\x \\
+ & dense + speculative decoding & 0.699 & 3.24 & 7.35 & 1.32\x \\
+ & \methodv{} + speculative decoding & 0.699 & 3.27 & 7.25 & 1.34\x \\
+\midrule
+120,015 & dense & 0 & 16.26 & 22.71 & 1.00\x \\
+ & \methodv{} & 0 & 14.01 & 20.50 & 1.11\x \\
+ & dense + speculative decoding & 0 & 16.27 & 18.66 & 1.22\x \\
+ & \methodv{} + speculative decoding & 0 & 13.87 & 16.29 & 1.39\x \\
+\midrule
+500,528 & dense & 0.290 & 120.56 & 127.09 & 1.00\x \\
+ & \methodv{} & \textbf{0.088} & 63.57 & 70.10 & 1.81\x \\
+ & dense + speculative decoding & 0.290 & 120.78 & 124.48 & 1.02\x \\
+ & \methodv{} + speculative decoding & \textbf{0.088} & 63.13 & 66.71 & 1.91\x \\
+\bottomrule
+\end{tabular}
+\caption{Qwen3.8-27B, one case per context, one run per arm. Total time includes prefill and 128 decoded
+tokens. Speedups are against the dense arm without speculative decoding.}
+\label{tab:spec}
+\end{table}
+
+\paragraph{Composition.} With speculative decoding on, the committed tokens are identical to those of the parent arm (dense or
+\methodv{}) without speculative decoding, at all three contexts. Draft acceptance per verification step is essentially
+unchanged between the two prefill modes (dense and sparse): 3.43 and 3.53 at 30K, 5.77 and 5.77 at 120K, and 3.85 and 3.97
+at 500K. The ratio of total time of dense with speculative decoding to that of \methodv{} with speculative decoding is 1.01\x{}, 1.15\x{}
+and 1.87\x{} at the three contexts, so the sparse prefill adds most at 500K.
+
+\paragraph{Quality caveat.} At 500K the \methodv{} output diverges from the dense output after about 30 tokens,
+and the score is 0.088 against 0.290. This one case does not preserve quality. The 120K case cannot say anything
+about quality, because dense attention fails it (score 0).
+
+\paragraph{Engineering notes.} A first version of the harness used the library's dynamic cache, which
+re-copies all keys and values at every decoding step and gave about 4 tokens/s at 500K. With a preallocated
+cache decoding runs at about 19.5 tokens/s. Speculative-decoding gains measured with the dynamic cache were inflated by the
+copy cost; the table uses the preallocated cache. A fused kernel for the model's linear-attention layers changed the sparse
+prefill time by less than 2\,\% (14.08 to 13.93 s at 120K; 63.45 to 62.51 s at 500K), so we did not use it.
+
+\section{Exploratory pilot: Inkling-2-Mini with speculative decoding in vLLM}
+\label{app:inkling}
+
+This is also an exploratory pilot: \textbf{three cases, one run per arm}, greedy decoding, output budget
+32,768 tokens, one H200. Inkling-2-Mini is served in vLLM~\cite{vllm} with DFlash speculative decoding~\cite{dflash}
+(seven draft tokens per step). The engine's speculative decoding is not token-identical to plain decoding. The read-all check
+described under Implementation passed here at a relative error of $1.0\times10^{-3}$, the method
+matched its reference at $8\times10^{-4}$, and the read density was 8.4\,\%. TTFT is the time to the first token on a warm
+model.
+
+\begin{table}[htbp]
+\centering
+\small
+\setlength{\tabcolsep}{2.5pt}
+\footnotesize
+\begin{tabular}{@{}llccrc@{}}
+\toprule
+Case (tokens) & Arm & TTFT (s) & Total (s) & Out.\ tokens & Score \\
+\midrule
+LongBench v2 (661,674) & dense & 153.9 & 160.5 & 498 & 1 \\
+ & \methodv{} & 37.1 & 44.2 & 535 & 1 \\
+ & dense + spec.\ dec. & 154.1 & 156.0 & 498 & 1 \\
+ & \methodv{} + spec.\ dec. & 37.2 & 39.0 & 535 & 1 \\
+\midrule
+MRCR, 8 needles (493,297) & dense & 88.9 & 111.5 & 1,930 & 1.0 \\
+ & \methodv{} & 25.3 & 45.6 & 1,726 & 1.0 \\
+ & dense + spec.\ dec. & 88.9 & 96.9 & 2,348 & 1.0 \\
+ & \methodv{} + spec.\ dec. & 25.5 & 95.8 & 32,768 (loop) & \textbf{0.0} \\
+\midrule
+LongBench v2 (656,823) & dense & 151.9 & 589.5 & 32,768 (loop) & 0 \\
+ & \methodv{} & 36.7 & 98.4 & 4,683 & 0 \\
+ & dense + spec.\ dec. & 152.0 & 179.0 & 5,723 & 0 \\
+ & \methodv{} + spec.\ dec. & 36.8 & 57.2 & 4,495 & 0 \\
+\bottomrule
+\end{tabular}
+\caption{Inkling-2-Mini in vLLM, three cases; ``spec.\ dec.'' is speculative decoding. Totals and scores are from one run per arm; TTFT is from a separate repeat timing run, so TTFT ratios and total-time ratios do not come from the same run.}
+\label{tab:inkling-spec}
+\end{table}
+
+\paragraph{Interpretation.} TTFT is lower by a factor of 3.5 to 4.1 with \methodv{} in all three cases (153.9 to 37.1 s, 88.9 to
+25.3 s, 151.9 to 36.7 s). On the first case, where all four arms answer correctly, total time falls from 160.5 s to
+44.2 s with \methodv{} alone (3.63\x{}) and to 39.0 s with speculative decoding added (4.12\x{}); speculative decoding alone gives 1.03\x{}.
+On the second case the method alone answers correctly (score 1.0), but the combination of the method with
+speculative decoding looped until the output budget and scored 0, while dense with speculative decoding scored 1.0. Because speculative decoding is not
+token-identical, the combination changed the generated path; with one case we cannot say how often this happens,
+and this is a quality risk of the combination. On the third case all four arms fail the task (dense attention looped to
+the output budget), so it says nothing about quality.
+
+\section{Implementation and reproducibility details}
+\label{app:impl}
+
+\paragraph{Seed and page representatives.}
+The random draw of the expanded units uses the seed $\mathrm{layer}\times 100003 + c_0$, where $c_0$ is the index, in tiles of
+128 rows, of the first query row of the prefill chunk (0, 256, 512, \dots{} for the chunk size 32,768); it draws one uniform number
+per (key--value head, query tile) on the CPU. Per head, the units with the largest draws among those that have a packed segment
+before their local window are expanded, so that half of them (rounded up) are. The three representatives of a packed page are its mean key,
+its peak key (largest dot product with the mean) and its outlier key (largest distance from the mean); the three
+representatives of a unit are the mean, peak and outlier of its query rows (128 rows of all query heads of the group), by the
+same two rules. Eight of the nine dot products between the two triples enter the page score, through two channels (the mean--mean product is not used): a peak channel (maximum
+over the pairs peak--mean, mean--peak, peak--peak, peak--outlier, outlier--peak) and an outlier channel (maximum over mean--outlier,
+outlier--mean, outlier--outlier, outlier--peak, peak--outlier), where the first element of a pair is the query representative; the pairs peak--outlier and outlier--peak belong to both channels. The
+two rankings are interleaved, best page of the peak channel first, and the first $\min(\mathrm{round}(0.06\,(t+1)),31\,u_t)$ pages are read.
+
+The $10^{-3}$ tolerance of the read-all check was set on real-model input; on synthetic bf16 input it is not attainable and was amended, as described next.
+
+\paragraph{Gram hashing and occurrence lookup.} A 6-gram is identified by a 64-bit polynomial hash of its token ids (each id is mixed with a fixed multiplier and the running hash is multiplied and xor-shifted per token); equal hashes are treated as equal grams and no collision check is made. For up to $N=524{,}288$ grams the chance of any collision among distinct grams is of order $N^2/2^{65}\approx10^{-8}$, and a collision would only add or drop a link page. The hashes are mapped to dense gram ids, and the pairs (gram id, end position) are kept in one sorted array. For each row of a tile, two binary searches give the range of earlier occurrences in the allowed window; the count is the difference of the two indices, and positions are read only when the count is between 1 and $R_{\max}$, so a unit reads at most $R_{\max}\times128=512$ positions.
+
+\paragraph{Synthetic equivalence check.} For the additional Llama runs we also ran the read-all path on a
+synthetic input. The original tolerance there, $10^{-3}$ against native dense attention, failed for every
+variant, including the all-pages path. We then measured the empirical numerical error floor of the number format on the same input:
+native dense FlashAttention-3 in bf16 is itself $2.28$--$2.30\times10^{-3}$ away from exact 32-bit
+attention (rounding the exact result to bf16 alone gives $1.66\times10^{-3}$), and two independent native
+bf16 implementations differ from each other by $3.04$--$3.07\times10^{-3}$. The $10^{-3}$ tolerance came
+from the real-model check and had been reused on a new input without checking this floor; no bf16 path can
+meet it there. Before any scored run we therefore amended the synthetic check only: the all-pages output
+must be within 1.05 times the error of native dense attention against exact 32-bit attention, and no
+further from native dense attention than the independent bf16 implementation is. All variants passed (ratio
+to the native floor $0.99962$--$0.99999$). The real-model per-layer check stayed at $10^{-3}$ and passed.
+All quality, speed and statistics criteria were left unchanged.
+
+\paragraph{An end-to-end check on Qwen3.8-27B that we dropped.} In a trial for the 524K runs we also
+compared the last-position logits of the read-all path with native dense attention after all 64 layers. The
+relative error was $0.030$ with the same top token, above a tolerance of $10^{-3}$ that we had set without
+measuring the floor of this quantity. We did not interpret this value as a pass or a fail. The 524K runs use
+the self-checks of the earlier Qwen runs (the sparse output against its 32-bit index reference, and the BFLA
+configuration against its reference), which passed. A reader who wants an end-to-end equivalence statement
+for this model should not take one from this report.
+
+\paragraph{Reproducibility.}
+The release (code repository; an archive DOI will be added to the repository page once the record exists) contains the code, its CPU tests, the case identifiers and prompt hashes, a script that rebuilds the prompts, and the raw per-case results. It does not contain everything needed to repeat every experiment; the exceptions are listed below (hybrid-model adapters and serving-engine hook, benchmark texts, two unrecorded weight revisions, and four lost ablation rows).
+\begin{itemize}
+  \item \textbf{Code.} The method (reference implementation in PyTorch with a paged FlashAttention-3 call), its CPU tests, and the
+        two correctness checks of this section as runnable tests. The adapters for the hybrid models and the serving-engine hook
+        used for the Inkling-2-Mini results are \emph{not} part of the release; the Llama integration in the release is a port of the
+        research harness and has not been re-run end to end on a real checkpoint.
+  \item \textbf{Software.} Pinned versions are listed per experiment: PyTorch 2.8.0 (CUDA 12.8), Triton 3.4.0 (Llama runs) or 3.6.0
+        (Qwen runs), transformers 5.25.1 (Llama), a development build 5.23.0.dev0 at a fixed commit (Qwen), FlashAttention-3 3.0.1,
+        fla 0.4.1, flashinfer 0.7.3, BFLA 0.1.1 at a fixed commit; vLLM nightly 94e09ea for Inkling-2-Mini. Full package lists and the
+        known installation problems with their fixes are in the release.
+  \item \textbf{Models.} Qwen3.8-27B at revision \texttt{1d4bf0f2}; Inkling-2-Mini at revision \texttt{fcd43a42} for the 30-case
+        set; the DFlash drafter at revision \texttt{50307d4c}. The revision of the Llama-3.1-8B-Instruct weights was not recorded
+        when the runs were made, and the revision of the Inkling-2-Mini weights of the serving-engine pilot was not recorded either.
+  \item \textbf{Decoding.} Greedy decoding (except the Inkling-2-Mini 30-case set, below), batch size 1, prefill chunk of 32,768 rows, no prefix cache. Answer budget for all Qwen RULER runs: 128 tokens. Answer budgets for the Llama runs: 128 tokens
+        (needle tasks), 30 (variable tracking), 32 (question answering), 120 (common words), 50 (frequent
+        words). The Inkling-2-Mini 30-case set uses temperature 1.0, reasoning effort 0.9 (the chat-template default) and a budget of 32,768
+        tokens, one sample per case.
+  \item \textbf{Cases.} The identifiers of all cases, their prompt hashes, the selection rules, the pinned generator (RULER commit,
+        a small patch, tokenizer revision), the seeds (42 for the earlier sets, 20261203 for the fresh sets and for the bootstrap) and
+        a script that rebuilds the prompts and checks every hash are in the release. Benchmark texts are not redistributed, because
+        the licences of several sources (essay haystacks without a stated licence, share-alike question-answering text, third-party
+        documents) do not allow it or leave it unclear; each source's licence is summarised in the release.
+  \item \textbf{Raw results.} For every case and arm: score, prefill time, read density where recorded, and the short model answer
+        (at most 200 characters), as CSV files. The tables of this paper are recomputed from these files by one command per table, except Table~\ref{tab:ablate} (see the next sentence).
+        Per-case rows of four of the twenty ablation cases (Table~\ref{tab:ablate}) were lost; only their per-arm score sums are
+        released, so for those four cases only the score columns of that table, not the per-case counts or intervals, can be recomputed.
+  \item \textbf{Hardware and timing.} One NVIDIA H200 per process; dense and sparse arms of a case ran on the same machine. Timings
+        depend on the GPU, driver and library builds and are not expected to reproduce to the second on other hardware.
+\end{itemize}
+
+\section{Pseudocode of the key-selection rule}
+\label{app:algorithms}
+
+\providecommand{\ceil}[1]{\lceil #1\rceil}
+\providecommand{\floor}[1]{\lfloor #1\rfloor}
+\algrenewcommand\algorithmicrequire{\textbf{Input:}}
+\algrenewcommand\algorithmicensure{\textbf{Output:}}
+
+\paragraph{Conventions.}
+Everything below is for one layer $\ell$ and one prefill chunk; $N{=}GB$ is the number of keys of one complete segment (4,096). A \emph{unit} is a pair $(\kappa,t)$ of a key--value head $\kappa$ and a query tile $t$.
+Constants for all eligible global-attention layers of all models (global constants of the method, not arguments of the procedures below, except where listed): $G{=}32$, $h{=}1$, $c{=}1$, $W{=}8$, $x{=}0.06$, $f{=}0.5$, $n_g{=}6$, $R_{\max}{=}4$, $r_{\rm lk}{=}0.03$.
+A \emph{packed page} is a page of the per-segment packed order (Algorithm~\ref{alg:pack}); packed page identifiers are numbered $G(s{-}1)+j$ for page $j$ of
+segment $s\ge1$. $\mathrm{perm}_\kappa$ maps a packed slot back to the original key position, so packed page $\pi$ holds the original keys
+$\mathrm{perm}_\kappa[B\pi\,..\,B\pi{+}B{-}1]$. Tile indices $t$ are global (the tile of rows $Bt..Bt{+}B{-}1$ of the prompt); a chunk starts at the global tile $c_0$, and its chunk-local index is $\tau=t-c_0$ ($\tau=0,\dots,Q-1$ for the $Q$ sparse tiles of the chunk). Quantities that depend on the position in the prompt ($L_t$, $m_t$, $u_t$, $b_t$) are always indexed by the global tile $t$; arrays that exist only for the current chunk (the random draw and the expansion mask of Algorithm~\ref{alg:mask}) are indexed by the chunk-local $\tau$. \emph{Ties.} Wherever a procedure takes the largest values (Algorithms~\ref{alg:hot}, \ref{alg:mask} and \ref{alg:expand}), the reference description leaves the order among equal values unspecified; in the implementation, ties in hot keys and page scores are resolved by the order that \texttt{torch.topk} returns, which is not specified by the library and may depend on the device and the library version, and ties at the threshold of Algorithm~\ref{alg:mask} are all included. Ties between continuous scores are rare; we did not test the effect of tie order.
+
+For tile $t$ define
+$L_t=G\floor{\max(0,t-W)/G}$, $m_t=L_t/G$, and $u_t=\max(m_t-1,0)$, the number of packed segments the tile may read (segments $1,\dots,m_t{-}1$).
+
+\begin{algorithm}[htbp]
+\caption{HotKeys: the query-independent geometric selection of one segment}\label{alg:hot}
+\begin{algorithmic}[1]
+\Require keys $K\in\mathbb{R}^{N\times d}$ of one complete segment and one key--value head; number of hot pages $h$
+\Ensure sorted positions $H\subset\{0,\dots,N{-}1\}$ with $|H|=Bh$
+\State $\mu \gets \frac1N\sum_{i} K_i$
+\State $d_i \gets \lVert K_i-\mu\rVert_2^2$ for $i=0,\dots,N{-}1$
+\State $H \gets$ the $Bh$ indices with the largest $d_i$
+\State \Return $H$ sorted in ascending position order
+\end{algorithmic}
+\end{algorithm}
+
+\begin{algorithm}[htbp]
+\caption{PackSegment: packed order and page representatives of one complete segment}\label{alg:pack}
+\begin{algorithmic}[1]
+\Require keys $K\in\mathbb{R}^{N\times d}$ of segment $s\ge1$, head $\kappa$, layer $\ell$
+\Ensure packed order $\sigma$ (a permutation of $0..N{-}1$), representatives $\rho_\pi\in\mathbb{R}^{3\times d}$ for the $G$ packed pages
+\State $H \gets \textsc{HotKeys}(K,h)$
+\State $C \gets$ all other positions in ascending order \Comment{$N-Bh$ cold keys}
+\State $\mathrm{stride} \gets (N-Bh)/(Bc)$ \Comment{sampling stride, $31$ for $G{=}32,h{=}c{=}1$}
+\State $o \gets (131\,\ell + 17\,s + 7\,\kappa) \bmod \mathrm{stride}$ \Comment{deterministic offset}
+\State $P \gets (C[o+\mathrm{stride}\cdot j])_{j=0}^{Bc-1}$ \Comment{systematic sample of the cold keys}
+\State $Z \gets$ remaining positions in ascending order \Comment{$G-h-c$ ``rest'' pages}
+\State $\sigma \gets H \,\Vert\, P \,\Vert\, Z$; \quad page $j$ of the segment is $\sigma[Bj..Bj{+}B{-}1]$
+\For{each packed page $\pi$ with key set $Y\in\mathbb{R}^{B\times d}$}
+  \State $\mu_Y\gets$ mean of $Y$;\; $j^{\rm pk}\gets \arg\max_{j}\langle Y_j,\mu_Y\rangle$ (an index);\; $j^{\rm out}\gets\arg\max_{j}\lVert Y_j-\mu_Y\rVert^2$;\; $y^{\rm pk}\gets Y_{j^{\rm pk}}$,\; $y^{\rm out}\gets Y_{j^{\rm out}}$
+  \State $\rho_\pi \gets (\mu_Y,\,y^{\rm pk},\,y^{\rm out})$ \Comment{mean, peak, outlier}
+\EndFor
+\State \Return $\sigma,\rho$ \Comment{done once per segment, layer and head; cached for later chunks}
+\end{algorithmic}
+\end{algorithm}
+
+\begin{algorithm}[htbp]
+\caption{BuildNgramTable: token $n_g$-grams of the prompt (once per prompt)}\label{alg:ngram}
+\begin{algorithmic}[1]
+\Require token ids $w_0,\dots,w_{n-1}$ of the whole prompt, gram length $n_g$
+\Ensure for every gram $g$, the ascending list $E(g)$ of end positions $e\ge n_g{-}1$ with $(w_{e-n_g+1},\dots,w_e)=g$
+\State $E\gets$ empty map
+\For{$e=n_g-1,\dots,n-1$}
+  \State append $e$ to $E\bigl[(w_{e-n_g+1},\dots,w_e)\bigr]$
+\EndFor
+\State \Return $E$ \Comment{in the implementation a gram is identified by a 64-bit hash with no collision check (Appendix~\ref{app:impl}); $E$ is a sorted array of (gram id, end position) pairs}
+\end{algorithmic}
+\end{algorithm}
+
+\begin{algorithm}[htbp]
+\caption{LinkPages: structural link pages of one unit}\label{alg:link}
+\begin{algorithmic}[1]
+\Require tile $t$, head $\kappa$ with inverse packed order $\mathrm{pos}_\kappa$ (original position $\to$ packed slot), gram table $E$
+\Ensure ordered list of at most $b^{\rm link}_t$ distinct packed pages; the number of distinct candidate pages (demand)
+\If{$u_t=0$} \State \Return $\emptyset$, $0$ \EndIf
+\State $e_{\rm lo}\gets GB+n_g-1$; \quad $e_{\rm hi}\gets L_tB$ \Comment{occurrence must end in $[e_{\rm lo},e_{\rm hi})$: after the header, before the local window}
+\State $Q\gets\emptyset$
+\For{each end position $e\in[Bt,\,B(t{+}1))$ with $e\ge n_g-1$ and $e<n$}
+  \State $O\gets\{e'\in E(w_{e-n_g+1..e}) : e_{\rm lo}\le e'<e_{\rm hi}\}$ \Comment{two binary searches give $|O|$; positions are read only if $1\le|O|\le R_{\max}$}
+  \If{$1\le |O|\le R_{\max}$} \State add $(|O|,\,-e',\,e')$ to $Q$ for every $e'\in O$ \EndIf
+\EndFor
+\State sort $Q$ by $(|O|\ \text{ascending},\ e'\ \text{descending})$ \Comment{rarer gram first, then more recent}
+\State $\Pi\gets\emptyset$ (ordered)
+\For{$(\cdot,\cdot,e')$ in sorted $Q$}
+  \State $\pi\gets\floor{\mathrm{pos}_\kappa[e']/B}$ \Comment{the packed page that holds the key at the occurrence's \emph{last} token}
+  \If{$\pi \bmod G\ge h$ \textbf{and} $\pi\notin\Pi$} \State append $\pi$ to $\Pi$ \Comment{hot pages are skipped}\EndIf
+\EndFor
+\State $b^{\rm link}_t\gets\min\bigl(\max(8,\ceil{r_{\rm lk}\,(t{+}1)}),\ u_t(G-h)\bigr)$
+\State \Return the first $\min(|\Pi|,b^{\rm link}_t)$ pages of $\Pi$, and $|\Pi|$
+\end{algorithmic}
+\end{algorithm}
+
+\begin{algorithm}[htbp]
+\caption{MaskDraw: which units are expanded (once per layer and chunk)}\label{alg:mask}
+\begin{algorithmic}[1]
+\Require layer $\ell$, chunk start tile $c_0$ (the global index of the first tile of the chunk), number of sparse tiles $Q$, $u_{c_0+\tau}$ for each chunk-local tile $\tau$, fraction $f$
+\Ensure boolean mask $\mathrm{exp}[\kappa,\tau]$, chunk-local index $\tau=t-c_0$ for the global tile $t$
+\State draw $r_{\kappa,\tau}\sim U[0,1)$ ($\kappa<H_{kv}$, $\tau<Q$) from a generator seeded with $100003\,\ell+c_0$ \Comment{float32; one draw per unit, including units with $u_t=0$}
+\For{each head $\kappa$}
+  \State $\mathcal{E}\gets\{\tau: u_{c_0+\tau}>0\}$
+  \If{$\mathcal{E}=\emptyset$} \State $\mathrm{exp}[\kappa,\tau]\gets$ false for all $\tau$; \textbf{continue} \Comment{guard: no eligible unit, nothing to expand (the code skips such heads)} \EndIf
+  \State $a\gets\max(1,\ceil{f\,|\mathcal{E}|})$
+  \State $\theta\gets$ the $a$-th largest value of $\{r_{\kappa,\tau}:\tau\in\mathcal{E}\}$
+  \State $\mathrm{exp}[\kappa,\tau]\gets (\tau\in\mathcal{E}) \wedge (r_{\kappa,\tau}\ge\theta)$ \Comment{ties at $\theta$ are all marked (the code compares with $\ge$), so more than $a$ units are expanded if draws coincide, which is rare for 32-bit draws}
+\EndFor
+\State \Return $\mathrm{exp}$
+\end{algorithmic}
+\end{algorithm}
+
+\begin{algorithm}[htbp]
+\caption{ExpandPages: query-chosen pages of one expanded unit}\label{alg:expand}
+\begin{algorithmic}[1]
+\Require tile $t$, head $\kappa$, query rows $Y_q\in\mathbb{R}^{(g_q B)\times d}$ of the $g_q$ query heads of $\kappa$ in tile $t$ (head-major), page representatives $\rho$
+\Ensure ordered list of $b_t=\min\bigl(\mathrm{round}(x\,(t{+}1)),\ u_t(G-h)\bigr)$ packed pages
+\State $\mathcal{C}\gets\{\pi<Gu_t:\ \pi\bmod G\ge h\}$ \Comment{non-hot packed pages of segments $1..m_t{-}1$}
+\State $\bar q\gets$ mean of $Y_q$;\; $i^{\rm pk}\gets\arg\max_{i}\langle Y_{q,i},\bar q\rangle$;\; $i^{\rm out}\gets\arg\max_{i}\lVert Y_{q,i}-\bar q\rVert^2$ (indices); \quad $\varrho\gets(\bar q,\,Y_{q,i^{\rm pk}},\,Y_{q,i^{\rm out}})$
+\State $\mathcal{P}^{\rm pk}=\{(0,1),(1,0),(1,1),(1,2),(2,1)\}$, \quad $\mathcal{P}^{\rm out}=\{(0,2),(2,0),(2,2),(2,1),(1,2)\}$
+\For{$\mathrm{ch}\in\{\mathrm{pk},\mathrm{out}\}$}
+  \State $\mathrm{sc}_{\rm ch}(\pi)\gets\max_{(i,j)\in\mathcal{P}^{\rm ch}}\langle \varrho_i,\rho_{\pi,j}\rangle$ for $\pi\in\mathcal{C}$
+  \State $\mathrm{ord}_{\rm ch}\gets\mathcal{C}$ sorted by $\mathrm{sc}_{\rm ch}$ descending \Comment{reference ranking; ties unspecified}
+\EndFor
+\State $\Lambda\gets\emptyset$ (ordered)
+\For{$j=0,1,\dots$} \Comment{interleave: slot $2j$ from the peak channel, slot $2j{+}1$ from the outlier channel}
+  \For{$\mathrm{ch}\in(\mathrm{pk},\mathrm{out})$} \State append $\mathrm{ord}_{\rm ch}[j]$ to $\Lambda$ unless already present \EndFor
+  \If{$|\Lambda|\ge b_t$} \State \textbf{break} \EndIf
+\EndFor
+\State \Return $\Lambda[0..b_t{-}1]$
+\end{algorithmic}
+\end{algorithm}
+
+\begin{algorithm}[htbp]
+\caption{BuildPageTable: the key set of one unit}\label{alg:table}
+\begin{algorithmic}[1]
+\Require tile $t$, head $\kappa$, expanded flag $\mathrm{exp}[\kappa,t-c_0]$ (chunk-local index), packed state of $\kappa$, token ids $w$, query rows
+\Ensure set $\mathcal{K}$ of original key positions read by unit $(\kappa,t)$ (then one attention call over $\mathcal{K}$ with the causal mask of each row)
+\State $\mathcal{K}\gets\{L_tB,\dots,B(t{+}1){-}1\}$ \Comment{local window up to and including the diagonal page}
+\If{$m_t\ge1$} \State $\mathcal{K}\gets\mathcal{K}\cup\{0,\dots,GB{-}1\}$ \Comment{header segment}\EndIf
+\For{$s=1,\dots,u_t$} \State $\mathcal{K}\gets\mathcal{K}\cup\mathrm{perm}_\kappa[N(s{-}1)\,..\,N(s{-}1){+}Bh{-}1]$ \Comment{hot pages}\EndFor
+\State $\Lambda\gets$ \textsc{ExpandPages}$(t,\kappa,\cdot)$ if $\mathrm{exp}[\kappa,t-c_0]$ and $u_t>0$, else $\emptyset$
+\State $(\Pi,\,\cdot)\gets$ \textsc{LinkPages}$(t,\kappa)$ \Comment{first return value (the list); for every unit, expanded or not}
+\For{$\pi\in\Lambda\cup\Pi$} \State $\mathcal{K}\gets\mathcal{K}\cup\mathrm{perm}_\kappa[B\pi\,..\,B\pi{+}B{-}1]$ \Comment{union, each page once}\EndFor
+\State \Return $\mathcal{K}$ \Comment{number of pages read $=G\cdot\mathbb{1}[m_t{\ge}1]+h\,u_t+|\Lambda\cup\Pi|+(t-L_t+1)$}
+\end{algorithmic}
+\end{algorithm}
+
+\begin{algorithm}[htbp]
+\caption{Dispatcher: one global-attention layer, one prefill chunk of $T$ query rows over an accumulated context of $\mathit{ctx}+T$ keys. See the text below for how the research harnesses and the released Hugging Face integration differ.}\label{alg:dispatch}
+\begin{algorithmic}[1]
+\Require chunk queries $Q\in\mathbb{R}^{H_q\times T\times d}$ (rows $\mathit{ctx}..\mathit{ctx}{+}T{-}1$), keys/values of the whole prefix $K,V$ ($\mathit{ctx}+T$ keys), prompt length $n$, layer $\ell$, phase flag
+\Ensure attention output $O\in\mathbb{R}^{H_q\times T\times d_v}$
+\If{the layer is not an eligible global full-attention layer (sliding-window or linear-attention layer)} \State \Return the layer's native operation (sliding-window attention or linear attention, unchanged; the selector is not invoked) \EndIf
+\If{decoding \textbf{or} $T<4096$ \textbf{or} $\mathit{ctx}\bmod B\ne0$} \State \Return dense causal attention (queries are the last $T$ rows) \EndIf
+\State $T_s\gets B\cdot\floor{\max\bigl(0,\min(T,\ n-T_{\rm tail}-\mathit{ctx})\bigr)/B}$ \Comment{sparse rows; the dense tail is rounded \emph{up} to whole tiles}
+\If{$T_s=0$} \State \Return dense causal attention \EndIf
+\State $c_0\gets\mathit{ctx}/B$; \quad $Q_t\gets T_s/B$ tiles; \quad pack every complete segment $s\ge1$ of the first $\mathit{ctx}+T_s$ keys not yet packed (Alg.~\ref{alg:pack}); reset the cache when $c_0=0$
+\State $\mathrm{exp}\gets$ \textsc{MaskDraw}$(\ell,c_0,Q_t,\cdot,f)$
+\For{each unit $(\kappa,t)$, $t=c_0,\dots,c_0{+}Q_t{-}1$}
+  \State $\mathcal{K}_{\kappa,t}\gets$ \textsc{BuildPageTable}$(t,\kappa)$
+\EndFor
+\State $O_{:,0..T_s-1}\gets$ softmax attention of every row over $\mathcal{K}_{\kappa,t}$ (per-row causal mask on keys $>$ row), one paged attention call
+\If{$T_s<T$} \State $O_{:,T_s..T-1}\gets$ dense causal attention of the remaining rows over all keys \Comment{dense tail}\EndIf
+\State \Return $O$
+\end{algorithmic}
+\end{algorithm}
+
+\paragraph{Reference ranking and implementation (Algorithm~\ref{alg:expand}).} Algorithm~\ref{alg:expand} states the ranking semantics of the expansion: each channel ranks all candidate pages by score and the two rankings are interleaved. The implementation does not sort: it takes the top-$k$ pages of each channel with \texttt{torch.topk}, merges the two channels by priority and takes a final \texttt{torch.topk}. It selects the same set of pages as the reference ranking, up to ties in the scores (equal scores may be ordered differently by \texttt{torch.topk}; see the note on ties in the conventions).
+
+\paragraph{Eligible layers (Algorithm~\ref{alg:dispatch}).} Only the global full-attention layers that are eligible for the method use the selector. Sliding-window layers (for example the 1,024-token window layers of Inkling-2-Mini) and linear-attention layers (where a model has them) keep their native operations and are not routed through the dense fallback of the dispatcher; the dense fallback is used only by eligible layers when a call is a decoding step, shorter than 4,096 rows or not aligned to a page.
+
+\paragraph{Chunked prefill in the research harnesses and in the release.} Algorithm~\ref{alg:dispatch} describes the research harnesses used for the reported Qwen3.8-27B and Inkling-2-Mini runs: the model feeds the prompt chunk by chunk with an accumulated key--value cache, so a layer call has $T$ query rows and $\mathit{ctx}+T$ keys (key length longer than query length), and the sparse path is applied at the context offset $\mathit{ctx}$ ($c_0=\mathit{ctx}/B$). In the released Hugging Face integration the model passes the whole prompt in one call (key length equal to query length); the chunking over accumulated keys happens inside the released prefill function with the same offsets, and any call whose key length differs from its query length (a continuation over a cached prefix) falls back to dense attention. Both paths compute the same sparse attention for a whole-prompt prefill; the dense fallback only concerns continuation calls.
+
+\section{Single-case bootstrap intervals}
+\label{app:single}
+
+Table~\ref{tab:single} lists the single-case percentile bootstrap intervals (resampling single cases, 10,000 draws) of the first analysis for the comparisons that the main text decides with cluster intervals. They are kept for comparison and are not used for any verdict. The principal non-inferiority conclusions remain unchanged between the two interval types, although individual conclusions about differences from zero may differ: three rows have a single-case interval that excludes zero while the cluster interval of Table~\ref{tab:stats} includes zero or reaches it, namely Qwen 32K--128K BFLA $-$ dense (single-case $[-5.97,-0.03]$, cluster $[-7.40,+0.67]$), Qwen 32K--128K \method{} $-$ dense (single-case $[-7.00,-0.30]$, cluster $[-8.60,+0.00]$, which reaches zero) and Qwen 524K, 80 cases, BFLA $-$ dense (single-case $[-11.90,-2.25]$, cluster $[-18.45,+1.00]$). In every other row of the table both intervals agree on whether they include zero. The ablation tests of Appendices~\ref{sec:ablate-llama} and~\ref{sec:ablate-eq} use the same single-case interval type, stated there.
+
+\begin{table}[htbp]
+\centering\small
+\begin{tabular}{@{}lrcc@{}}
+\toprule
+Comparison & $n$ & Diff. & 95\,\% CI (single-case) \\
+\midrule
+Qwen 64: \method{} $-$ dense & 64 & $-0.75$ & $[-3.00, +0.75]$ \\
+Qwen 32K--128K: BFLA $-$ dense & 312 & $-2.67$ & $[-5.97, -0.03]$ \\
+Qwen 32K--128K: \method{} $-$ dense & 312 & $-3.20$ & $[-7.00, -0.30]$ \\
+Qwen 32K--128K: \method{} $-$ BFLA & 312 & $-0.53$ & $[-3.30, +1.72]$ \\
+Qwen 524K (16): \method{} $-$ BFLA & 16 & $+2.25$ & $[0.00, +5.00]$ \\
+Llama 128K (20): \method{} $-$ dense & 20 & $+0.80$ & $[-0.60, +3.00]$ \\
+Qwen 524K, 80: \method{} $-$ dense & 80 & $-2.50$ & $[-7.50, +2.00]$ \\
+Qwen 524K, 80: \method{} $-$ BFLA & 80 & $+4.40$ & $[-1.00, +9.85]$ \\
+Qwen 524K, 80: BFLA $-$ dense & 80 & $-6.90$ & $[-11.90, -2.25]$ \\
+Llama 128K, 100: \method{} $-$ dense & 100 & $-3.07$ & $[-7.10, +0.35]$ \\
+Inkling-2-Mini: \method{} $-$ dense (all) & 30 & $+4.50$ & $[+1.07, +8.48]$ \\
+Inkling-2-Mini: MRCR v2 & 10 & $+2.50$ & $[+0.11, +4.98]$ \\
+\bottomrule
+\end{tabular}
+\caption{Single-case percentile bootstrap intervals of summed per-case score differences (summed-score points), as obtained in the first analysis. The cluster intervals used in the main text are in Table~\ref{tab:stats}.}
+\label{tab:single}
+\end{table}
+
+\section{Versioning}
+\begin{itemize}
+  \item \textbf{Paper version:} Preprint, version 0.1.0 (first public release).
+  \item \textbf{Licences:} report CC BY 4.0; code Apache License 2.0.
+  \item \textbf{Method version:} \methodv; the constants of Table~\ref{tab:components-x} define it, and any change is a new version.
+\end{itemize}

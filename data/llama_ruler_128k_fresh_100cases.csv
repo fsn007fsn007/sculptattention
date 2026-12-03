@@ -1,0 +1,101 @@
+task,length,doc_id,prompt_tokens_llama,prompt_sha16,answer_budget_tokens,dense_score,dense_prefill_s,sculptattention_v0.1_score,sculptattention_v0.1_prefill_s,sculptattention_v0.1_speedup,sculptattention_v0.1_density,dense_answer,sculptattention_v0.1_answer
+niah_single_3,131072,1000,129667,35089e3e3c41e281,128,1.0,10.603,1.0,7.17,1.479,0.1687,7b421e3c-83df-4de0-9b46-392dbb9674e5,7b421e3c-83df-4de0-9b46-392dbb9674e5
+niah_single_3,131072,1001,130259,c56538c8b66ab8bb,128,1.0,10.395,1.0,7.058,1.473,0.1683,c6501535-10f4-43d5-9116-0abc5855aef3,c6501535-10f4-43d5-9116-0abc5855aef3
+niah_single_3,131072,1002,129653,f88ebc0c260c369c,128,1.0,10.312,1.0,7.269,1.419,0.1687,04abd0ea-890c-453a-8002-8722ed309fb1,04abd0ea-890c-453a-8002-8722ed309fb1
+niah_single_3,131072,1003,129663,ec6ff7eefe91fb61,128,1.0,10.304,1.0,7.097,1.452,0.1687,9a2a4fe7-4b3a-45a7-8ea7-f72ade8cfbe6,9a2a4fe7-4b3a-45a7-8ea7-f72ade8cfbe6
+niah_single_3,131072,1004,129664,f50f0903ee7821da,128,1.0,10.409,1.0,6.99,1.489,0.1687,b1890a27-c0e7-4b81-8923-7c7b9bb32a92,b1890a27-c0e7-4b81-8923-7c7b9bb32a92
+niah_single_3,131072,1005,130260,168e30723830021a,128,1.0,10.394,1.0,6.999,1.485,0.1683,120aa46f-4f09-4288-aff5-5a6b522c3de0,120aa46f-4f09-4288-aff5-5a6b522c3de0
+niah_single_3,131072,1006,130260,6cdddd195508b720,128,1.0,10.435,1.0,7.183,1.453,0.1683,1e66bf62-9cb8-4906-bb8f-506c4bab668d,1e66bf62-9cb8-4906-bb8f-506c4bab668d
+niah_single_3,131072,1007,130261,4217dd241f0d936b,128,1.0,10.411,1.0,7.038,1.479,0.1683,d25ca43a-ad53-4a16-b5c6-e04ad71d585e,d25ca43a-ad53-4a16-b5c6-e04ad71d585e
+niah_single_3,131072,1008,130259,9087ea4c80d11351,128,1.0,10.424,1.0,7.024,1.484,0.1683,eadd8c1e-b757-4d2b-b0a6-9d6983e636b5,eadd8c1e-b757-4d2b-b0a6-9d6983e636b5
+niah_single_3,131072,1009,130256,0a09457d5305331b,128,1.0,10.381,1.0,6.978,1.488,0.1683,103f929c-0393-4ce4-9142-a9c36beb71d5,103f929c-0393-4ce4-9142-a9c36beb71d5
+niah_multikey_2,131072,1000,102264,ca432ea30f51055b,128,1.0,7.048,1.0,5.45,1.293,0.2233,7533499.,7533499.
+niah_multikey_2,131072,1001,102262,3eeb5b082fe9195b,128,1.0,7.045,1.0,5.459,1.291,0.2241,2050790,The special magic number for tender-baker mentioned in the provided text is 2050790.
+niah_multikey_2,131072,1002,102244,8879c64f4686b613,128,1.0,7.254,0.0,5.598,1.296,0.2235,8238124.,The special magic number for defiant-sun mentioned in the provided text is 9366695.
+niah_multikey_2,131072,1003,102250,29eb5cc6ea64eb45,128,1.0,7.041,1.0,5.462,1.289,0.2238,8848878.,The special magic number for credible-motorcycle mentioned in the provided text is 8848878.
+niah_multikey_2,131072,1004,101873,419638e293c363ac,128,1.0,7.043,1.0,5.424,1.298,0.2237,5525041,5525041.
+niah_multikey_2,131072,1005,102301,a5ef66991dbc0a85,128,1.0,7.049,1.0,5.467,1.289,0.2238,8606469.,8606469.
+niah_multikey_2,131072,1006,102327,7151db963dfdfe6c,128,1.0,7.066,1.0,5.479,1.29,0.224,3612731,3612731.
+niah_multikey_2,131072,1007,101829,a04d08f1b064984a,128,1.0,7.015,1.0,5.42,1.294,0.2241,4228556,4228556
+niah_multikey_2,131072,1008,101909,8f66f6da528fb7c6,128,1.0,7.041,1.0,5.436,1.295,0.2237,The special magic number for verdant-viscose mentioned in the provided text is 9883514.,The special magic number for verdant-viscose mentioned in the provided text is 9883514.
+niah_multikey_2,131072,1009,102329,8390a76ec73823e0,128,1.0,7.055,1.0,5.472,1.289,0.2241,4600485.,4600485.
+niah_multikey_3,131072,1000,98484,57be2bad6d1a0605,128,1.0,6.645,1.0,5.168,1.286,0.2095,88aea12e-e1c1-4b01-b553-43ff1edb8fe0.,88aea12e-e1c1-4b01-b553-43ff1edb8fe0.
+niah_multikey_3,131072,1001,98373,652854e7541c9757,128,1.0,12.362,0.0,5.158,2.396,0.21,6faf17ab-97ca-473f-b648-dc99cca4afc1.,The special magic uuid for da6bc651-0961-4875-b80c-afea04313d78 mentioned in the provided text is 6f6af17b-97ca-473f-b648-dc99cca4afc1.
+niah_multikey_3,131072,1002,98480,8f81f21e9b73f67a,128,1.0,6.604,1.0,5.141,1.285,0.2095,c07a1e54-6233-4323-ab61-fcc03ec5594e,The special magic uuid for fd1f1729-835a-4a65-8d55-13f2bd5b1a30 mentioned in the provided text is c07a1e54-6233-4323-ab61-fcc03ec5594e.
+niah_multikey_3,131072,1003,98502,066ed4822bba041c,128,1.0,6.611,1.0,5.169,1.279,0.2096,65cf16ae-8397-4338-9d0b-ce973950bcf9.,65cf16ae-8397-4338-9d0b-ce973950bcf9.
+niah_multikey_3,131072,1004,98397,59ef52673bf1abfe,128,1.0,6.626,1.0,5.162,1.284,0.2097,5d85a072-f9a4-4319-9c4f-af4ce93355bb.,The special magic uuid for d0716a95-21b2-4b07-a70a-984568181fc0 mentioned in the provided text is 5d85a072-f9a4-4319-9c4f-af4ce93355bb.
+niah_multikey_3,131072,1005,98478,7f71d2e3ceb8ce0a,128,1.0,6.608,1.0,5.18,1.276,0.2099,ee9409f4-f0c8-49b7-a926-34782ec67bdf.,ee9409f4-f0c8-49b7-a926-34782ec67bdf.
+niah_multikey_3,131072,1006,98670,bb76440e7a73c68f,128,1.0,6.636,1.0,5.174,1.283,0.2094,f6ecf72e-4100-4ce7-aabb-76ebe1ca1879.,The special magic uuid for bc5a5134-e9d8-4d80-a2f8-46febb25cb11 mentioned in the provided text is f6ecf72e-4100-4ce7-aabb-76ebe1ca1879.
+niah_multikey_3,131072,1007,98610,454d274529a07234,128,1.0,6.626,1.0,5.155,1.285,0.2088,d28e3bee-349e-4af1-8d07-0b5d31da307e.,The special magic uuid for 1c22c65b-3290-4b26-99a2-28e5ebfa929c mentioned in the provided text is d28e3bee-349e-4af1-8d07-0b5d31da307e.
+niah_multikey_3,131072,1008,98313,dcc0f602fdd1742d,128,1.0,6.627,1.0,5.17,1.282,0.2099,f368c8cf-278a-4a22-b5b5-921e1662aecb.,f368c8cf-278a-4a22-b5b5-921e1662aecb.
+niah_multikey_3,131072,1009,98489,14589daaad79c234,128,1.0,6.624,1.0,5.165,1.283,0.2094,a70ba79d-f6b4-4561-a560-b9ad6f57683d.,a70ba79d-f6b4-4561-a560-b9ad6f57683d.
+niah_multiquery,131072,1000,129653,25f46ddd3bbb5b14,128,1.0,10.345,1.0,6.975,1.483,0.1687,"3890381, 7183462, 6537553, and 6949525.",
+niah_multiquery,131072,1001,129647,ee66c673d80c9efb,128,1.0,19.472,0.75,18.131,1.074,0.1687,"5201674, 5099857, 5399038, and 3389168, respectively.",
+niah_multiquery,131072,1002,129650,d4522e0cdb28b224,128,1.0,19.472,0.75,18.694,1.042,0.1687,"3814928, 3822322, 6606838, 2661707",
+niah_multiquery,131072,1003,129647,f982c17801b8df87,128,1.0,19.369,0.75,18.42,1.052,0.1687,,The special magic numbers mentioned in the text are:  * 4330885 (tired-inspection) * 4289946 (deserted-motorcycle) * 9653024 (few-habitat) * 4327064 (gifted-fate)
+niah_multiquery,131072,1004,130245,bc40d44501693a57,128,1.0,10.437,1.0,7.02,1.487,0.1683,"1675042, 4762797, 5523027, 3061276","1675042, 4762797, 5523027, 3061276"
+niah_multiquery,131072,1005,129644,e69c42442f209b0e,128,1.0,19.195,0.75,18.655,1.029,0.1687,"4072392, 5272012, 2996263, 5095353",The special magic numbers mentioned in the text are:  * 4072392 (pleasant-recovery) * 5095353 (sneaky-shelf) * 2996263 (aromatic-secretary) * 427 (mundane-marketing)
+niah_multiquery,131072,1006,130251,47e154b9e85e8664,128,1.0,10.429,1.0,7.02,1.486,0.1683,,The special magic numbers mentioned in the text are:  * 4893140 (hellish-ginger) * 6887215 (upset-furniture) * 3258383 (futuristic-lake) * 2038726 (tasteless-desk)
+niah_multiquery,131072,1007,130245,ba4662ec1bcce7da,128,1.0,10.401,1.0,7.018,1.482,0.1683,The special magic numbers mentioned in the text are:  * 5166713 (deep-copy) * 1591819 (disturbed-upward) * 2692669 (abstracted-pattern) * 3334272 (substantial-pickup),The special magic numbers mentioned in the text are:  * 5166713 (deep-copy) * 1591819 (disturbed-upward) * 2692669 (abstracted-pattern) * 3334272 (substantial-pickup)
+niah_multiquery,131072,1008,130248,14afdd5962c2c838,128,1.0,10.366,1.0,6.968,1.488,0.1683,,"7032304, 2140067, 2140067, 1540997, 5779680"
+niah_multiquery,131072,1009,129641,1b167ecb3c5c4341,128,1.0,10.304,1.0,6.978,1.477,0.1687,"7065737, 2020203, 1609862, 4100746","7065737, 2020203, 1609862, and 4100746 respectively."
+niah_multivalue,131072,1000,130252,5899f2e42be16127,128,1.0,10.42,1.0,7.023,1.484,0.1683,,"6289287, 9614080, 2871902, 9492508, 5000, 2004, 2014, 2015, 2015, 2015, 2015, 2015, 2015, 2015, 2015, 2015, 2015, 2015, 2015, 2015, 2015, 2015, 2015, 2015, 2015, 2015, 2015, 2015, 2015, 2015, 2015,"
+niah_multivalue,131072,1001,130240,a2eaaf423fc95146,128,1.0,10.438,1.0,7.072,1.476,0.1683,,
+niah_multivalue,131072,1002,130246,e5bf24b6bf87af73,128,1.0,10.415,1.0,7.018,1.484,0.1683,,
+niah_multivalue,131072,1003,130252,121d4b4fab128215,128,1.0,10.39,1.0,7.002,1.484,0.1683,,
+niah_multivalue,131072,1004,130246,216590276060c5a2,128,1.0,10.398,1.0,7.018,1.482,0.1683,"5082362, 8661892, 3744703, 7218532, 2000, 1974, 1800, 1974, 1974, 800, 1100, 1100, 1530, 1060, 1530, 1530, 1530, 1530, 1530, 1530, 1530, 1530, 1530, 1530, 1530, 1530, 1530, 1530, 1530, 1530, 1530, 153",
+niah_multivalue,131072,1005,130246,4c00125096a74b43,128,0.5,10.392,1.0,7.026,1.479,0.1683,,
+niah_multivalue,131072,1006,130252,14d499e0cd112722,128,1.0,10.41,1.0,7.013,1.484,0.1683,"1861707, 7658088, 3965421, 2261808, 1, 2, 3, 4, 5, 8, 9, 10, 50, 100, 128, 72, 2,000, 600, 8,000, 50,000, 700,000, 276, 195, 276, 195, 276, 195, 276, 195, 276, 195, 276, 195, 276, 195, 276, 195, 276",
+niah_multivalue,131072,1007,130240,2da9e47c0bfcc5a3,128,0.75,10.439,0.75,7.094,1.472,0.1683,,
+niah_multivalue,131072,1008,130252,947bcf6fd1eb1850,128,1.0,10.379,1.0,7.028,1.477,0.1683,,
+niah_multivalue,131072,1009,129652,726871775b16be19,128,1.0,10.265,1.0,7.007,1.465,0.1687,"6601431, 4050371, 3601038, 2641940, 1980s-style ""knowledge representation""",
+vt,131072,1000,125816,a61f3acd83d5c93d,30,0.0,9.953,0.0,6.954,1.431,0.1713,I'm not able to provide a final answer as the problem statement is incomplete. The problem statement asks to find all variables that are assigned the value,I'm not able to provide a final answer as the text you provided is too long and does not contain the specific value 95291. The text
+vt,131072,1001,125810,1441351e1424215d,30,0.0,9.678,0.0,6.712,1.442,0.1713,There is no variable assigned the value 45528 in the text above.,There is no variable assigned the value 45528 in the text above.
+vt,131072,1002,125816,80998fdbe116fcfb,30,0.0,9.727,0.0,6.816,1.427,0.1713,There is no text provided to analyze for variable assignments. The text provided earlier appears to be a long sequence of statements that do not form a coherent narrative,There is no variable assigned the value 67982 in the text above.
+vt,131072,1003,125814,bfc426a47466d1ca,30,0.0,9.707,0.0,6.909,1.405,0.1713,"I'm sorry, but I am unable to provide a solution for this problem.",I'm not able to provide a final answer to the question as it is a continuation of the previous text and the question is incomplete. The text provided
+vt,131072,1004,125811,7c02b29b4f95618e,30,0.2,18.353,0.0,6.703,2.738,0.1713,VAR CCIHO = 21023  The grass is green. The sky is blue. The sun is yellow. Here we go. There and,There is no variable assigned the value 21023 in the text above.
+vt,131072,1005,125813,67116c839d665602,30,0.2,9.687,0.2,6.709,1.444,0.1713,VAR DJZBV,VAR DJZBV
+vt,131072,1006,125813,8b63e4cf77b8e1b9,30,0.2,9.715,0.2,6.724,1.445,0.1713,UYAXQ,UYAXQ
+vt,131072,1007,125813,39abcb627fd0df61,30,0.0,9.673,0.0,6.702,1.443,0.1713,"I'm sorry, but I am unable to provide a solution for this problem.",There is no variable assigned the value 45573 in the text above.
+vt,131072,1008,125817,43d0bcf0c0bcf519,30,0.2,9.695,0.2,6.71,1.445,0.1713,EUZTS,"VAR EUZTS = 62741  There are 1 variable assigned the value 62741, it is: EUZTS"
+vt,131072,1009,125812,b000566bd1ff31af,30,0.2,9.72,0.6,6.707,1.449,0.1713,VAR HFBGN,VAR POZSJ = 37841 VAR HFBGN = VAR POZSJ  VAR LLTFD = VAR HFBGN
+cwe,131072,1000,90661,8723e658b4141dd1,120,0.0,5.73,0.0,4.664,1.228,0.2134,The top 10 words that appear most often in the list are:  1. the 2. and 3. of 4. to 5. a 6. in 7. that 8. is 9. for 10. with,
+cwe,131072,1001,90661,2dcfaa086a967283,120,0.0,5.745,0.0,4.652,1.235,0.2133,The top 10 words that appear most often in the list are:  1. the 2. and 3. a 4. of 5. to 6. in 7. that 8. is 9. for 10. with,The top 10 words that appear most often in the list are:  1. the 2. and 3. a 4. of 5. to 6. in 7. that 8. is 9. for 10. with
+cwe,131072,1002,90685,8f01b2cd8ba8ae02,120,0.1,5.727,0.0,4.642,1.234,0.2133,,The top 10 words that appear most often in the list are:  1. the 2. and 3. a 4. of 5. to 6. in 7. that 8. is 9. for 10. with
+cwe,131072,1003,90698,7f5a084fb252af7f,120,0.0,5.719,0.0,4.631,1.235,0.2133,The top 10 words that appear most often in the list are:  1. the 2. and 3. of 4. to 5. a 6. in 7. that 8. is 9. for 10. with,The top 10 words that appear most often in the list are:  1. the 2. and 3. a 4. of 5. to 6. in 7. that 8. is 9. for 10. with
+cwe,131072,1004,90750,2bd1cfa81b3f277b,120,0.0,5.719,0.0,4.738,1.207,0.2132,,
+cwe,131072,1005,90686,86b70243ff3dd236,120,0.0,5.723,0.0,4.749,1.205,0.2133,,
+cwe,131072,1006,90712,9ed358d3e0574aa5,120,0.0,5.707,0.0,4.648,1.228,0.2133,,
+cwe,131072,1007,90584,f057ac1b7ec9c243,120,0.0,5.715,0.0,4.642,1.231,0.2135,,The top 10 words that appear most often in the list are:  1. the 2. and 3. a 4. of 5. to 6. in 7. that 8. is 9. for 10. with
+cwe,131072,1008,90759,ae1427ff055e1cfb,120,0.0,5.724,0.0,4.63,1.236,0.2131,The top 10 words that appear most often in the list are:  1. the 2. and 3. of 4. to 5. a 6. in 7. that 8. is 9. for 10. with,The top 10 words that appear most often in the list are:  1. the 2. and 3. of 4. to 5. a 6. in 7. that 8. is 9. for 10. with
+cwe,131072,1009,90764,13798b1f63a34b3c,120,0.0,5.719,0.0,4.639,1.233,0.2132,,
+fwe,131072,1000,119517,3cb3a827962370fc,50,1.0,8.939,1.0,6.522,1.371,0.1987,"qgcryt, knubpv, and bhiayb","knubpv, qgcryt, and bhiayb."
+fwe,131072,1001,130270,cdc0732621dec7e4,50,1.0,10.253,1.0,7.061,1.452,0.186,"bcbqwx, jxtdqx, and pqhdxu","jxtdqx, pqhdxu, and bcbqwx"
+fwe,131072,1002,113219,1418a45308b0e52a,50,1.0,8.13,1.0,6.147,1.323,0.2073,"plsfkk, bjeekl, and jqaxdg","plsfkk, bjeekl, and jqaxdg"
+fwe,131072,1003,124033,c3ce62d46b0c2568,50,1.0,9.443,1.0,6.737,1.402,0.1929,"bdiqus, kckcvv, and pmzpdi","pmzpdi, kckcvv, and bdiqus."
+fwe,131072,1004,118954,c7e6d91332c2713f,50,0.6666666666666666,8.831,1.0,6.471,1.365,0.1994,"baqwpl, mhxslu, and puvslm","baqwpl, kfxttu, and puvslm"
+fwe,131072,1005,106398,f7ebf96a0a29dccf,50,0.3333333333333333,7.354,0.3333333333333333,5.843,1.259,0.2167,"jvcntq, pumbqq, and mivkpy","jvcntq, pumbqq, and mivkpy"
+fwe,131072,1006,126893,b94dc2eb3d602b51,50,1.0,9.793,1.0,6.815,1.437,0.1898,"qdtrmn, kienmz, and ayglno","qdtrmn, kienmz, and ayglno."
+fwe,131072,1007,116133,be7fa9a8e501588c,50,1.0,8.424,1.0,6.572,1.282,0.2031,"awdyvt, kcddow, and pgpvah","kcddow, awdyvt, and pgpvah."
+fwe,131072,1008,121762,ac6c36f334df1c16,50,1.0,9.173,1.0,6.622,1.385,0.1957,"karrwu, bceqhe, and ptsglq","karrwu, ptsglq, and bceqhe."
+fwe,131072,1009,116696,5a17d75d67320853,50,0.6666666666666666,8.496,0.6666666666666666,6.326,1.343,0.2022,"bbonti, mivsgu, and pslspo","bbonti, mivsgu, and pslspo."
+qa_squad,131072,1100,121395,61a07312d8f20088,32,0.0,9.151,0.0,6.507,1.406,0.1758,"The time taken on different inputs of the same size can be different, so the worst-case time complexity T(n) is defined to be the maximum time taken over","The time taken on different inputs of the same size can be different, the worst-case time complexity T(n) is defined to be the maximum time taken over all"
+qa_squad,131072,1101,120759,2124417d8fd32fbf,32,0.0,9.035,0.0,6.472,1.396,0.1762,Time and space.,Time and space.
+qa_squad,131072,1102,123095,56c4bc0607173bfa,32,0.0,9.361,0.0,6.579,1.423,0.1742,A circuit.,Gates
+qa_squad,131072,1103,123577,7dc340b1754b1ab9,32,0.0,9.432,0.0,6.573,1.435,0.1737,"Defining the complexity of problems plays a crucial role in everyday computing by helping us understand the resources required to solve a problem, which is essential for designing efficient algorithms",
+qa_squad,131072,1104,124055,0075ace855f94a78,32,1.0,9.547,1.0,6.621,1.442,0.1733,Analysis of algorithms and computability theory.,Analysis of algorithms and computability theory.
+qa_squad,131072,1105,124822,402fec94e7782ef4,32,0.0,9.571,0.0,6.639,1.442,0.1726,Computational complexity theory.,Computational complexity theory.
+qa_squad,131072,1106,121979,05f18d15948a23a2,32,1.0,9.204,1.0,6.652,1.384,0.1753,Computational complexity theory.,Computational complexity theory.
+qa_squad,131072,1107,124893,3ecc4f4afc638dde,32,0.0,9.55,0.0,6.816,1.401,0.1726,Computational complexity theory.,Computational complexity theory.
+qa_squad,131072,1108,122070,11b35bf769a6b68a,32,0.0,9.224,0.0,6.519,1.415,0.1753,Instance,instance
+qa_squad,131072,1109,124353,e5b4c1ecc3b48740,32,1.0,9.515,1.0,6.639,1.433,0.173,A problem,Decision problem.
+qa_hotpot,131072,1100,120919,a302559cec15fd90,32,0.0,9.072,0.0,6.485,1.399,0.1766,Florida and Oklahoma.,Florida and Oklahoma.
+qa_hotpot,131072,1101,120286,efccba420367ce42,32,0.0,9.007,0.0,6.454,1.396,0.1774,Dottie Rambo,Dottie Rambo
+qa_hotpot,131072,1102,118857,c2a3ad7f28ff2462,32,0.0,8.85,0.0,6.434,1.376,0.1785,1983,1975
+qa_hotpot,131072,1103,119625,dc44e487bb6f7d1b,32,0.0,8.933,0.0,6.447,1.386,0.1777,"Atlanta, Georgia.","Grant Field in Atlanta, Georgia."
+qa_hotpot,131072,1104,121389,e7d27830d8fd2d64,32,1.0,9.147,1.0,6.577,1.391,0.1764,Leo Varadkar,Leo Varadkar
+qa_hotpot,131072,1105,122023,bcb5db95c5cbe657,32,1.0,9.225,0.0,6.52,1.415,0.1758,George Raft,Elvis Presley
+qa_hotpot,131072,1106,118876,3750b7db685a0fb8,32,0.0,8.85,0.0,6.389,1.385,0.1788,George Abbott and John Cecil Holm.,1900
+qa_hotpot,131072,1107,119150,b56376620afa6ead,32,0.0,8.833,0.0,6.345,1.392,0.1783,Valuation method.,Valuation method
+qa_hotpot,131072,1108,122052,828690a85bdf350c,32,0.0,9.232,0.0,6.516,1.417,0.1755,"July 7, 1978",1991
+qa_hotpot,131072,1109,120058,97870e5f03c92ac3,32,0.0,8.961,0.0,6.432,1.393,0.1775,Ployer Peter Hill,P-51

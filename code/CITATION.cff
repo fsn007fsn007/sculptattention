@@ -1,0 +1,11 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+title: "SculptAttention: Training-Free Sparse Attention via Geometric Selection, Stochastic Expansion, and Structural Linking"
+version: 0.1.0
+type: software
+authors:
+  - family-names: Alasmari
+    given-names: Fahad
+    affiliation: "Independent Researcher"
+license: Apache-2.0
+abstract: "Training-free sparse attention for the prefill of long prompts. One rule for every sparse layer; decode stays dense."

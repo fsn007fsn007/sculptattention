@@ -1,0 +1,13 @@
+benchmark,case_id,prompt_tokens,arm,ttft_s,total_s,output_tokens,note,score
+LongBench v2,LB2-66ead7bd5a08c7b9b35dca7a,661674,dense,153.9,160.5,498,,1
+LongBench v2,LB2-66ead7bd5a08c7b9b35dca7a,661674,sculptattention,37.1,44.2,535,,1
+LongBench v2,LB2-66ead7bd5a08c7b9b35dca7a,661674,dense+drafting,154.1,156.0,498,,1
+LongBench v2,LB2-66ead7bd5a08c7b9b35dca7a,661674,sculptattention+drafting,37.2,39.0,535,,1
+MRCR v2 8 needles,MRCR8-0-239,493297,dense,88.9,111.5,1930,,1.0
+MRCR v2 8 needles,MRCR8-0-239,493297,sculptattention,25.3,45.6,1726,,1.0
+MRCR v2 8 needles,MRCR8-0-239,493297,dense+drafting,88.9,96.9,2348,,1.0
+MRCR v2 8 needles,MRCR8-0-239,493297,sculptattention+drafting,25.5,95.8,32768,hit_output_budget_loop,0.0
+LongBench v2,LB2-66f3e604821e116aacb2fadf,656823,dense,151.9,589.5,32768,hit_output_budget_loop,0
+LongBench v2,LB2-66f3e604821e116aacb2fadf,656823,sculptattention,36.7,98.4,4683,,0
+LongBench v2,LB2-66f3e604821e116aacb2fadf,656823,dense+drafting,152.0,179.0,5723,,0
+LongBench v2,LB2-66f3e604821e116aacb2fadf,656823,sculptattention+drafting,36.8,57.2,4495,,0

@@ -1,0 +1,20 @@
+comparison,n,diff,ci_case_lo,ci_case_hi,ci_cluster_lo,ci_cluster_hi,cluster_scheme,wins,losses,p_sign_exact,p_holm,holm_sig_0.05,margin_5pct_of_ref,meets_margin_cluster,meets_margin_case_ci,smallest_rel_margin_met,n_lt_30
+Qwen 64: method - dense,64,-0.750,-3.000,0.750,-4.000,1.000,cluster (8 task types),1,1,1.0000,1.0000,False,2.888,False,False,0.0693,False
+Qwen 64: method - earlier baseline,64,2.000,-1.500,5.500,-1.500,5.500,case-level (no cluster labels),6,1,0.1250,1.0000,False,,,,,
+Qwen 64: method - geometric + expansion,64,1.000,0.000,2.250,0.000,2.250,case-level (no cluster labels),3,0,0.2500,1.0000,False,,,,,
+Qwen 64: method - linking R_max=16,64,1.000,0.000,3.000,0.000,3.000,case-level (no cluster labels),1,0,1.0000,1.0000,False,,,,,
+Qwen 32K-128K (312): method - dense,312,-3.200,-7.000,-0.300,-8.600,0.000,cluster (13 task types),0,6,0.0312,0.5312,False,14.973,True,True,0.0287,False
+Qwen 32K-128K (312): BFLA - dense,312,-2.667,-6.017,-0.033,-7.400,0.667,cluster (13 task types),2,6,0.2891,1.0000,False,14.973,True,True,0.0247,False
+Qwen 32K-128K (312): method - BFLA,312,-0.533,-3.350,1.750,-4.700,2.700,cluster (13 task types),4,6,0.7539,1.0000,False,14.840,True,True,0.0158,False
+Qwen 524K (16): method - dense,16,0.250,0.000,0.750,0.000,1.000,cluster (8 task types),1,0,1.0000,1.0000,False,0.638,True,True,0.0000,True
+Qwen 524K (16): BFLA - dense,16,-2.000,-4.500,0.000,-5.000,0.000,cluster (8 task types),0,3,0.2500,1.0000,False,0.638,False,False,0.3922,True
+Qwen 524K (16): method - BFLA,16,2.250,0.000,5.000,0.000,5.750,cluster (8 task types),3,0,0.2500,1.0000,False,0.537,True,True,0.0000,True
+Llama 20: method - dense,20,0.800,-0.600,3.000,-0.600,4.000,cluster (10 task types),1,1,1.0000,1.0000,False,0.612,True,True,0.0490,True
+Qwen 524K fresh (80): method - dense,80,-2.500,-7.500,2.250,-9.000,3.000,cluster (8 task types),3,6,0.5078,1.0000,False,3.250,False,False,0.1385,False
+Qwen 524K fresh (80): method - BFLA,80,4.400,-1.000,9.750,-5.750,17.750,cluster (8 task types),13,3,0.0213,0.3829,False,2.905,False,True,0.0990,False
+Qwen 524K fresh (80): BFLA - dense,80,-6.900,-11.900,-2.149,-18.451,1.000,cluster (8 task types),1,13,0.0018,0.0348,True,3.250,False,False,0.2839,False
+Llama 128K fresh (100): method - dense,100,-3.067,-7.117,0.300,-8.600,1.500,cluster (10 task types),3,9,0.1460,1.0000,False,3.201,False,False,0.1343,False
+Inkling all (30): method - dense,30,4.504,1.066,8.388,1.135,8.147,stratified by benchmark (3),8,2,0.1094,1.0000,False,0.798,True,True,0.0000,False
+Inkling aa_lcr_v1.1 (10): method - dense,10,2.000,0.000,5.000,0.000,5.000,case-level (no cluster labels),2,0,0.5000,1.0000,False,0.300,True,True,0.0000,True
+Inkling longbench_v2 (10): method - dense,10,0.000,0.000,0.000,0.000,0.000,case-level (no cluster labels),0,0,1.0000,1.0000,False,0.300,True,True,0.0000,True
+Inkling mrcr_v2_8needle (10): method - dense,10,2.504,0.125,5.045,0.125,5.045,case-level (no cluster labels),6,2,0.2891,1.0000,False,0.198,True,True,0.0000,True

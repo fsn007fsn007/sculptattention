@@ -1,0 +1,230 @@
+[
+ {
+  "comparison": "Qwen 64: method - dense",
+  "n": 64,
+  "A_total": 57.0,
+  "B_total": 57.75,
+  "diff": -0.75,
+  "ci95": [
+   -3.0,
+   0.75
+  ],
+  "mde": 2.9,
+  "better": 1,
+  "worse": 1,
+  "ni_margin": 2.888,
+  "non_inferior": false
+ },
+ {
+  "comparison": "Qwen 64: method - earlier baseline",
+  "n": 64,
+  "diff": 2.0,
+  "ci95": [
+   -1.5,
+   5.5
+  ],
+  "mde": 4.95,
+  "better": 6,
+  "worse": 1
+ },
+ {
+  "comparison": "Qwen 64: method - geometric + expansion",
+  "n": 64,
+  "diff": 1.0,
+  "ci95": [
+   0.0,
+   2.25
+  ],
+  "mde": 1.68,
+  "better": 3,
+  "worse": 0
+ },
+ {
+  "comparison": "Qwen 64: method - linking R_max=16",
+  "n": 64,
+  "diff": 1.0,
+  "ci95": [
+   0.0,
+   3.0
+  ],
+  "mde": 2.78,
+  "better": 1,
+  "worse": 0
+ },
+ {
+  "comparison": "Qwen RULER 32K-128K (312): method - dense",
+  "n": 312,
+  "A_total": 296.267,
+  "B_total": 299.467,
+  "diff": -3.2,
+  "ci95": [
+   -7.0,
+   -0.3
+  ],
+  "mde": 4.66,
+  "better": 0,
+  "worse": 6,
+  "ni_margin": 14.973,
+  "non_inferior": true
+ },
+ {
+  "comparison": "Qwen RULER 32K-128K (312): BFLA - dense",
+  "n": 312,
+  "A_total": 296.8,
+  "B_total": 299.467,
+  "diff": -2.667,
+  "ci95": [
+   -5.967,
+   -0.033
+  ],
+  "mde": 4.27,
+  "better": 2,
+  "worse": 6,
+  "ni_margin": 14.973,
+  "non_inferior": true
+ },
+ {
+  "comparison": "Qwen RULER 32K-128K (312): method - BFLA",
+  "n": 312,
+  "A_total": 296.267,
+  "B_total": 296.8,
+  "diff": -0.533,
+  "ci95": [
+   -3.3,
+   1.717
+  ],
+  "mde": 3.57,
+  "better": 4,
+  "worse": 6,
+  "ni_margin": 14.84,
+  "non_inferior": true
+ },
+ {
+  "comparison": "Qwen 524K (16): method - dense",
+  "n": 16,
+  "A_total": 13.0,
+  "B_total": 12.75,
+  "diff": 0.25,
+  "ci95": [
+   0.0,
+   0.75
+  ],
+  "mde": 0.68,
+  "better": 1,
+  "worse": 0,
+  "ni_margin": 0.638,
+  "non_inferior": true
+ },
+ {
+  "comparison": "Qwen 524K (16): BFLA - dense",
+  "n": 16,
+  "A_total": 10.75,
+  "B_total": 12.75,
+  "diff": -2.0,
+  "ci95": [
+   -4.5,
+   0.0
+  ],
+  "mde": 3.11,
+  "better": 0,
+  "worse": 3,
+  "ni_margin": 0.638,
+  "non_inferior": false
+ },
+ {
+  "comparison": "Qwen 524K (16): method - BFLA",
+  "n": 16,
+  "A_total": 13.0,
+  "B_total": 10.75,
+  "diff": 2.25,
+  "ci95": [
+   0.0,
+   5.0
+  ],
+  "mde": 3.44,
+  "better": 3,
+  "worse": 0,
+  "ni_margin": 0.537,
+  "non_inferior": true
+ },
+ {
+  "comparison": "Llama 20: method - dense",
+  "n": 20,
+  "A_total": 13.033,
+  "B_total": 12.233,
+  "diff": 0.8,
+  "ci95": [
+   -0.6,
+   3.0
+  ],
+  "mde": 2.81,
+  "better": 1,
+  "worse": 1,
+  "ni_margin": 0.612,
+  "non_inferior": true
+ },
+ {
+  "comparison": "Inkling aa_lcr_v1.1: method - dense",
+  "n": 10,
+  "A_total": 8.0,
+  "B_total": 6.0,
+  "diff": 2.0,
+  "ci95": [
+   0.0,
+   5.0
+  ],
+  "mde": 3.55,
+  "better": 2,
+  "worse": 0,
+  "ni_margin": 0.3,
+  "non_inferior": true
+ },
+ {
+  "comparison": "Inkling longbench_v2: method - dense",
+  "n": 10,
+  "A_total": 6.0,
+  "B_total": 6.0,
+  "diff": 0.0,
+  "ci95": [
+   0.0,
+   0.0
+  ],
+  "mde": 0.0,
+  "better": 0,
+  "worse": 0,
+  "ni_margin": 0.3,
+  "non_inferior": true
+ },
+ {
+  "comparison": "Inkling mrcr_v2_8needle: method - dense",
+  "n": 10,
+  "A_total": 6.469,
+  "B_total": 3.965,
+  "diff": 2.504,
+  "ci95": [
+   0.112,
+   4.981
+  ],
+  "mde": 3.4,
+  "better": 6,
+  "worse": 2,
+  "ni_margin": 0.198,
+  "non_inferior": true
+ },
+ {
+  "comparison": "Inkling all: method - dense",
+  "n": 30,
+  "A_total": 20.469,
+  "B_total": 15.965,
+  "diff": 4.504,
+  "ci95": [
+   1.066,
+   8.483
+  ],
+  "mde": 5.22,
+  "better": 8,
+  "worse": 2,
+  "ni_margin": 0.798,
+  "non_inferior": true
+ }
+]

@@ -1,0 +1,11 @@
+case,dense,earlier_baseline,geometric_plus_expansion,linking_rmax16,sculptattention_v0.1
+multi-key (2) 524K d3,1,0,1,1,1
+multi-key (3) 524K d2,1,1,1,0,1
+multi-value 128K d7,1,0.75,1,1,1
+multi-value 128K d9,1,0.75,1,1,1
+multi-value 128K d10,1,0.75,1,1,1
+multi-value 128K d11,1,1,0.75,1,1
+multi-value 524K d2,0.75,1,0.5,1,1
+multi-value 524K d3,1,0.75,0.75,1,1
+QA (multi-hop) 128K d8,1,1,0,0,0
+QA (single-hop) 128K d7,1,0,1,1,1

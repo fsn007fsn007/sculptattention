@@ -1,0 +1,191 @@
+\documentclass[10pt,a4paper]{article}
+\input{shared/preamble.tex}
+\newcommand{\doclabelline}{}
+\newcommand{\aftertitlespace}{\vspace{-0.9em}}
+\newcommand{\aftertitlehook}{\vspace{-1.2em}{\centering\Large\bfseries Part I: Main Paper\par}\vspace{0.1em}}
+\newcommand{\extrep}{Part II}
+\newcommand{\companionstatement}{Part II provides complete mathematical derivations, experimental results, statistical analyses, implementation details, and reproducibility documentation.}
+\begin{document}
+\input{shared/main_body.tex}
+
+\begin{thebibliography}{99}\small
+
+\bibitem{minference}
+H.~Jiang et~al.
+\newblock MInference 1.0: Accelerating Pre-filling for Long-Context LLMs via Dynamic Sparse Attention.
+\newblock In \emph{NeurIPS}, 2024. arXiv:2407.02490.
+
+\bibitem{flexprefill}
+X.~Lai et~al.
+\newblock FlexPrefill: A Context-Aware Sparse Attention Mechanism for Efficient Long-Sequence Inference.
+\newblock In \emph{ICLR}, 2025. arXiv:2502.20766.
+
+\bibitem{sampleattention}
+Q.~Zhu et~al.
+\newblock SampleAttention: Near-Lossless Acceleration of Long Context LLM Inference with Adaptive Structured Sparse Attention.
+\newblock arXiv:2406.15486, 2024.
+
+\bibitem{xattention}
+R.~Xu et~al.
+\newblock XAttention: Block Sparse Attention with Antidiagonal Scoring.
+\newblock arXiv:2503.16428, 2025.
+
+\bibitem{seerattention}
+Y.~Gao et~al.
+\newblock SeerAttention: Learning Intrinsic Sparse Attention in Your LLMs.
+\newblock arXiv:2410.13276, 2024.
+
+\bibitem{bfla}
+C.~Wu et~al.
+\newblock BFLA: Block-Filtered Long-Context Attention Mechanism.
+\newblock arXiv:2605.12193, 2026. Code: \url{https://github.com/Alicewithrabbit/BFLA}.
+
+\bibitem{fa3}
+J.~Shah et~al.
+\newblock FlashAttention-3: Fast and Accurate Attention with Asynchrony and Low-precision.
+\newblock arXiv:2407.08608, 2024.
+
+\bibitem{vllm}
+W.~Kwon et~al.
+\newblock Efficient Memory Management for Large Language Model Serving with PagedAttention.
+\newblock In \emph{SOSP}, 2023. arXiv:2309.06180.
+
+\bibitem{yarn}
+B.~Peng et~al.
+\newblock YaRN: Efficient context window extension of large language models.
+\newblock arXiv:2309.00071, 2023.
+
+\bibitem{llama31}
+Meta.
+\newblock Llama 3.1 model card, 2024.
+
+\bibitem{ruler}
+C.-P.~Hsieh et~al.
+\newblock RULER: What's the real context size of your long-context language models?
+\newblock In \emph{COLM}, 2024.
+
+\bibitem{longbenchv2}
+Y.~Bai et~al.
+\newblock LongBench v2: Towards deeper understanding and reasoning on realistic long-context multitasks.
+\newblock arXiv:2412.15204, 2024.
+
+\bibitem{mrcr}
+K.~Vodrahalli et~al.
+\newblock Michelangelo: Long context evaluations beyond haystacks via latent structure queries.
+\newblock arXiv:2409.12640, 2024.
+
+\bibitem{aalcr}
+Artificial Analysis.
+\newblock Artificial Analysis Long Context Reasoning benchmark (AA-LCR), v1.1.
+
+\bibitem{ichE10}
+International Council for Harmonisation.
+\newblock ICH E10: Choice of control group and related issues in clinical trials, section 1.5.1.1.
+\newblock \url{https://database.ich.org/sites/default/files/E10_Guideline.pdf}.
+
+\bibitem{streamingllm}
+G.~Xiao et~al.
+\newblock Efficient Streaming Language Models with Attention Sinks.
+\newblock In \emph{ICLR}, 2024. arXiv:2309.17453.
+
+\bibitem{h2o}
+Z.~Zhang et~al.
+\newblock H$_2$O: Heavy-Hitter Oracle for Efficient Generative Inference of Large Language Models.
+\newblock arXiv:2306.14048, 2023.
+
+\bibitem{snapkv}
+Y.~Li et~al.
+\newblock SnapKV: LLM Knows What You are Looking for Before Generation.
+\newblock arXiv:2404.14469, 2024.
+
+\bibitem{quest}
+J.~Tang et~al.
+\newblock Quest: Query-Aware Sparsity for Efficient Long-Context LLM Inference.
+\newblock In \emph{ICML}, 2024. arXiv:2406.10774.
+
+\bibitem{duoattention}
+G.~Xiao et~al.
+\newblock DuoAttention: Efficient Long-Context LLM Inference with Retrieval and Streaming Heads.
+\newblock arXiv:2410.10819, 2024.
+
+\bibitem{l2norm}
+A.~Devoto et~al.
+\newblock A Simple and Effective $L_2$ Norm-Based Strategy for KV Cache Compression.
+\newblock arXiv:2406.11430, 2024.
+
+\bibitem{keydiff}
+J.~Park et~al.
+\newblock KeyDiff: Key Similarity-Based KV Cache Eviction for Long-Context LLM Inference in Resource-Constrained Environments.
+\newblock In \emph{NeurIPS}, 2025. arXiv:2504.15364.
+
+\bibitem{manifoldkv}
+D.~Datta, T.~Neeraj, B.~Paudel, V.~Sharma and S.~Mukherjee.
+\newblock ManifoldKV: Training-Free KV Cache Compression via Euclidean Outlier Detection.
+\newblock In \emph{Proceedings of the 43rd International Conference on Machine Learning (ICML)}, PMLR 306, pp.~23070--23095, 2026. https://proceedings.mlr.press/v306/datta26b.html
+
+\bibitem{nsa}
+J.~Yuan et~al.
+\newblock Native Sparse Attention: Hardware-Aligned and Natively Trainable Sparse Attention.
+\newblock arXiv:2502.11089, 2025.
+
+\bibitem{moba}
+E.~Lu et~al.
+\newblock MoBA: Mixture of Block Attention for Long-Context LLMs.
+\newblock arXiv:2502.13189, 2025.
+
+\bibitem{bigbird}
+M.~Zaheer et~al.
+\newblock Big Bird: Transformers for Longer Sequences.
+\newblock In \emph{NeurIPS}, 2020. arXiv:2007.14062.
+
+\bibitem{longformer}
+I.~Beltagy, M.~E.~Peters and A.~Cohan.
+\newblock Longformer: The Long-Document Transformer.
+\newblock arXiv:2004.05150, 2020.
+
+\bibitem{llma}
+N.~Yang et~al.
+\newblock Inference with Reference: Lossless Acceleration of Large Language Models.
+\newblock arXiv:2304.04487, 2023.
+
+\bibitem{promptlookup}
+apoorvumang.
+\newblock Prompt Lookup Decoding. GitHub repository, \url{https://github.com/apoorvumang/prompt-lookup-decoding}, 2023.
+
+\bibitem{inductionheads}
+C.~Olsson et~al.
+\newblock In-context Learning and Induction Heads.
+\newblock arXiv:2209.11895, 2022.
+
+\bibitem{retrievalhead}
+W.~Wu et~al.
+\newblock Retrieval Head Mechanistically Explains Long-Context Factuality.
+\newblock arXiv:2404.15574, 2024.
+
+\bibitem{starattention}
+S.~Acharya, F.~Jia and B.~Ginsburg.
+\newblock Star Attention: Efficient LLM Inference over Long Sequences.
+\newblock In \emph{ICML}, 2025. arXiv:2411.17116.
+
+\bibitem{sarathiserve}
+A.~Agrawal et~al.
+\newblock Taming Throughput-Latency Tradeoff in LLM Inference with Sarathi-Serve.
+\newblock arXiv:2403.02310, 2024.
+
+\bibitem{sglang}
+L.~Zheng et~al.
+\newblock SGLang: Efficient Execution of Structured Language Model Programs.
+\newblock arXiv:2312.07104, 2023.
+
+\bibitem{dflash}
+z-lab.
+\newblock DFlash: speculative decoding. GitHub repository, \url{https://github.com/z-lab/dflash}.
+
+\end{thebibliography}
+
+\clearpage
+\begin{center}\Large\bfseries Part II: Extended Technical Report\end{center}
+\appendix
+\input{shared/appendix.tex}
+
+\end{document}

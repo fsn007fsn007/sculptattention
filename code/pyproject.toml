@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "sculptattention"
+version = "0.1.0"
+description = "SculptAttention: training-free sparse prefill attention (geometric selection, stochastic expansion, structural linking)"
+readme = "README.md"
+license = { text = "Apache-2.0" }
+authors = [{ name = "Fahad Alasmari" }]
+requires-python = ">=3.9"
+dependencies = ["torch", "numpy"]
+
+[project.optional-dependencies]
+transformers = ["transformers>=4.48"]
+flash-attn = ["flash-attn"]
+test = ["pytest"]
+
+[tool.setuptools]
+packages = ["sculptattention"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = [".", "tests"]

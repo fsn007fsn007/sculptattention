@@ -1,0 +1,130 @@
+{
+ "qwen80: method vs dense": {
+  "n": 80,
+  "sum_arm": 62.5,
+  "sum_ref": 65.0,
+  "diff": -2.5,
+  "ci95": [
+   -7.5,
+   2.0
+  ],
+  "mde": 6.71,
+  "wins": 3,
+  "losses": 6,
+  "ties": 71,
+  "margin_5pct_of_ref": 3.25,
+  "non_inferior": false
+ },
+ "qwen80: method vs bfla": {
+  "n": 80,
+  "sum_arm": 62.5,
+  "sum_ref": 58.1,
+  "diff": 4.4,
+  "ci95": [
+   -1.0,
+   9.85
+  ],
+  "mde": 7.757,
+  "wins": 13,
+  "losses": 3,
+  "ties": 64,
+  "margin_5pct_of_ref": 2.905,
+  "non_inferior": true
+ },
+ "qwen80: bfla vs dense": {
+  "n": 80,
+  "sum_arm": 58.1,
+  "sum_ref": 65.0,
+  "diff": -6.9,
+  "ci95": [
+   -11.9,
+   -2.25
+  ],
+  "mde": 6.864,
+  "wins": 1,
+  "losses": 13,
+  "ties": 66,
+  "margin_5pct_of_ref": 3.25,
+  "non_inferior": false
+ },
+ "llama100: method vs dense": {
+  "n": 100,
+  "sum_arm": 60.95,
+  "sum_ref": 64.0167,
+  "diff": -3.0667,
+  "ci95": [
+   -7.1,
+   0.35
+  ],
+  "mde": 5.382,
+  "wins": 3,
+  "losses": 9,
+  "ties": 88,
+  "margin_5pct_of_ref": 3.2008,
+  "non_inferior": false
+ },
+ "llama ablation (16 of 20 cases): geometric_only vs full method": {
+  "n": 16,
+  "sum_arm": 9.6333,
+  "sum_ref": 9.0333,
+  "diff": 0.6,
+  "ci95": [
+   0.0,
+   1.8
+  ],
+  "mde": 1.601,
+  "wins": 1,
+  "losses": 0,
+  "ties": 15,
+  "margin_5pct_of_ref": 0.4517,
+  "non_inferior": "not assessed (n < 30)"
+ },
+ "llama ablation (16 of 20 cases): geometric_plus_expansion vs full method": {
+  "n": 16,
+  "sum_arm": 9.0333,
+  "sum_ref": 9.0333,
+  "diff": 0.0,
+  "ci95": [
+   0.0,
+   0.0
+  ],
+  "mde": 0.0,
+  "wins": 0,
+  "losses": 0,
+  "ties": 16,
+  "margin_5pct_of_ref": 0.4517,
+  "non_inferior": "not assessed (n < 30)"
+ },
+ "llama ablation (16 of 20 cases): geometric_plus_linking vs full method": {
+  "n": 16,
+  "sum_arm": 9.2833,
+  "sum_ref": 9.0333,
+  "diff": 0.25,
+  "ci95": [
+   0.0,
+   0.75
+  ],
+  "mde": 0.681,
+  "wins": 1,
+  "losses": 0,
+  "ties": 15,
+  "margin_5pct_of_ref": 0.4517,
+  "non_inferior": "not assessed (n < 30)"
+ },
+ "llama ablation (16 of 20 cases): random_keys_full_method vs full method": {
+  "n": 16,
+  "sum_arm": 9.0333,
+  "sum_ref": 9.0333,
+  "diff": 0.0,
+  "ci95": [
+   0.0,
+   0.0
+  ],
+  "mde": 0.0,
+  "wins": 0,
+  "losses": 0,
+  "ties": 16,
+  "margin_5pct_of_ref": 0.4517,
+  "non_inferior": "not assessed (n < 30)"
+ }
+}

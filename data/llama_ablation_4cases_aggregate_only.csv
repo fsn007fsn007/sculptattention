@@ -1,0 +1,2 @@
+case_ids,n_cases,geometric_only_score_sum,geometric_plus_expansion_score_sum,geometric_plus_linking_score_sum,random_keys_full_method_score_sum,sculptattention_v0.1_score_sum
+ruler_niah_multikey_3_131072:d15;ruler_niah_multivalue_131072:d11;ruler_niah_multivalue_131072:d7;ruler_qa_hotpot_131072:d8,4,3.0,4.0,4.0,4.0,4.0

@@ -1,0 +1,516 @@
+[
+ {
+  "comparison": "Qwen 64: method - dense",
+  "n": 64,
+  "diff": -0.75,
+  "ci_case": [
+   -3.0,
+   0.75
+  ],
+  "ci_cluster": [
+   -4.0,
+   1.0
+  ],
+  "scheme": "cluster (8 task types)",
+  "wins": 1,
+  "losses": 1,
+  "discordant": 2,
+  "p_sign": 1.0,
+  "note": "",
+  "ref_total": 57.75,
+  "margin": 2.8875,
+  "meets_margin": false,
+  "meets_margin_case_ci": false,
+  "smallest_rel_margin_met": 0.06926406926406926,
+  "small_n": false,
+  "p_holm": 1.0,
+  "holm_sig_05": false,
+  "primary": false
+ },
+ {
+  "comparison": "Qwen 64: method - earlier baseline",
+  "n": 64,
+  "diff": 2.0,
+  "ci_case": [
+   -1.5,
+   5.5
+  ],
+  "ci_cluster": [
+   -1.5,
+   5.5
+  ],
+  "scheme": "case-level (no cluster labels)",
+  "wins": 6,
+  "losses": 1,
+  "discordant": 7,
+  "p_sign": 0.125,
+  "note": "development variant; per-case values of the 10 differing cases, 54 equal cases contribute 0; cluster labels not stored",
+  "p_holm": 1.0,
+  "holm_sig_05": false,
+  "primary": false
+ },
+ {
+  "comparison": "Qwen 64: method - geometric + expansion",
+  "n": 64,
+  "diff": 1.0,
+  "ci_case": [
+   0.0,
+   2.25
+  ],
+  "ci_cluster": [
+   0.0,
+   2.25
+  ],
+  "scheme": "case-level (no cluster labels)",
+  "wins": 3,
+  "losses": 0,
+  "discordant": 3,
+  "p_sign": 0.25,
+  "note": "development variant; per-case values of the 10 differing cases, 54 equal cases contribute 0; cluster labels not stored",
+  "p_holm": 1.0,
+  "holm_sig_05": false,
+  "primary": false
+ },
+ {
+  "comparison": "Qwen 64: method - linking R_max=16",
+  "n": 64,
+  "diff": 1.0,
+  "ci_case": [
+   0.0,
+   3.0
+  ],
+  "ci_cluster": [
+   0.0,
+   3.0
+  ],
+  "scheme": "case-level (no cluster labels)",
+  "wins": 1,
+  "losses": 0,
+  "discordant": 1,
+  "p_sign": 1.0,
+  "note": "development variant; per-case values of the 10 differing cases, 54 equal cases contribute 0; cluster labels not stored",
+  "p_holm": 1.0,
+  "holm_sig_05": false,
+  "primary": false
+ },
+ {
+  "comparison": "Qwen 32K-128K (312): method - dense",
+  "n": 312,
+  "diff": -3.2,
+  "ci_case": [
+   -7.0,
+   -0.29999999999999993
+  ],
+  "ci_cluster": [
+   -8.600000000000001,
+   0.0
+  ],
+  "scheme": "cluster (13 task types)",
+  "wins": 0,
+  "losses": 6,
+  "discordant": 6,
+  "p_sign": 0.03125,
+  "note": "",
+  "ref_total": 299.46666666666664,
+  "margin": 14.973333333333333,
+  "meets_margin": true,
+  "meets_margin_case_ci": true,
+  "smallest_rel_margin_met": 0.028717720391807665,
+  "small_n": false,
+  "p_holm": 0.53125,
+  "holm_sig_05": false,
+  "primary": true
+ },
+ {
+  "comparison": "Qwen 32K-128K (312): BFLA - dense",
+  "n": 312,
+  "diff": -2.666666666666667,
+  "ci_case": [
+   -6.017083333333333,
+   -0.033333333333333326
+  ],
+  "ci_cluster": [
+   -7.4,
+   0.6666666666666667
+  ],
+  "scheme": "cluster (13 task types)",
+  "wins": 2,
+  "losses": 6,
+  "discordant": 8,
+  "p_sign": 0.2890625,
+  "note": "",
+  "ref_total": 299.46666666666664,
+  "margin": 14.973333333333333,
+  "meets_margin": true,
+  "meets_margin_case_ci": true,
+  "smallest_rel_margin_met": 0.024710596616206594,
+  "small_n": false,
+  "p_holm": 1.0,
+  "holm_sig_05": false,
+  "primary": false
+ },
+ {
+  "comparison": "Qwen 32K-128K (312): method - BFLA",
+  "n": 312,
+  "diff": -0.5333333333333332,
+  "ci_case": [
+   -3.3499999999999996,
+   1.7500000000000002
+  ],
+  "ci_cluster": [
+   -4.699999999999999,
+   2.7
+  ],
+  "scheme": "cluster (13 task types)",
+  "wins": 4,
+  "losses": 6,
+  "discordant": 10,
+  "p_sign": 0.75390625,
+  "note": "",
+  "ref_total": 296.8,
+  "margin": 14.840000000000002,
+  "meets_margin": true,
+  "meets_margin_case_ci": true,
+  "smallest_rel_margin_met": 0.015835579514824796,
+  "small_n": false,
+  "p_holm": 1.0,
+  "holm_sig_05": false,
+  "primary": false
+ },
+ {
+  "comparison": "Qwen 524K (16): method - dense",
+  "n": 16,
+  "diff": 0.25,
+  "ci_case": [
+   0.0,
+   0.75
+  ],
+  "ci_cluster": [
+   0.0,
+   1.0
+  ],
+  "scheme": "cluster (8 task types)",
+  "wins": 1,
+  "losses": 0,
+  "discordant": 1,
+  "p_sign": 1.0,
+  "note": "",
+  "ref_total": 12.75,
+  "margin": 0.6375000000000001,
+  "meets_margin": true,
+  "meets_margin_case_ci": true,
+  "smallest_rel_margin_met": 0.0,
+  "small_n": true,
+  "p_holm": 1.0,
+  "holm_sig_05": false,
+  "primary": false
+ },
+ {
+  "comparison": "Qwen 524K (16): BFLA - dense",
+  "n": 16,
+  "diff": -2.0,
+  "ci_case": [
+   -4.5,
+   0.0
+  ],
+  "ci_cluster": [
+   -5.0,
+   0.0
+  ],
+  "scheme": "cluster (8 task types)",
+  "wins": 0,
+  "losses": 3,
+  "discordant": 3,
+  "p_sign": 0.25,
+  "note": "",
+  "ref_total": 12.75,
+  "margin": 0.6375000000000001,
+  "meets_margin": false,
+  "meets_margin_case_ci": false,
+  "smallest_rel_margin_met": 0.39215686274509803,
+  "small_n": true,
+  "p_holm": 1.0,
+  "holm_sig_05": false,
+  "primary": false
+ },
+ {
+  "comparison": "Qwen 524K (16): method - BFLA",
+  "n": 16,
+  "diff": 2.25,
+  "ci_case": [
+   0.0,
+   5.0
+  ],
+  "ci_cluster": [
+   0.0,
+   5.75
+  ],
+  "scheme": "cluster (8 task types)",
+  "wins": 3,
+  "losses": 0,
+  "discordant": 3,
+  "p_sign": 0.25,
+  "note": "",
+  "ref_total": 10.75,
+  "margin": 0.5375,
+  "meets_margin": true,
+  "meets_margin_case_ci": true,
+  "smallest_rel_margin_met": 0.0,
+  "small_n": true,
+  "p_holm": 1.0,
+  "holm_sig_05": false,
+  "primary": false
+ },
+ {
+  "comparison": "Llama 20: method - dense",
+  "n": 20,
+  "diff": 0.8,
+  "ci_case": [
+   -0.6000000000000001,
+   3.0
+  ],
+  "ci_cluster": [
+   -0.6000000000000001,
+   4.0
+  ],
+  "scheme": "cluster (10 task types)",
+  "wins": 1,
+  "losses": 1,
+  "discordant": 2,
+  "p_sign": 1.0,
+  "note": "",
+  "ref_total": 12.233333333333333,
+  "margin": 0.6116666666666667,
+  "meets_margin": true,
+  "meets_margin_case_ci": true,
+  "smallest_rel_margin_met": 0.04904632152588557,
+  "small_n": true,
+  "p_holm": 1.0,
+  "holm_sig_05": false,
+  "primary": false
+ },
+ {
+  "comparison": "Qwen 524K fresh (80): method - dense",
+  "n": 80,
+  "diff": -2.5,
+  "ci_case": [
+   -7.5,
+   2.25
+  ],
+  "ci_cluster": [
+   -9.0,
+   3.0
+  ],
+  "scheme": "cluster (8 task types)",
+  "wins": 3,
+  "losses": 6,
+  "discordant": 9,
+  "p_sign": 0.5078125,
+  "note": "",
+  "ref_total": 65.0,
+  "margin": 3.25,
+  "meets_margin": false,
+  "meets_margin_case_ci": false,
+  "smallest_rel_margin_met": 0.13846153846153847,
+  "small_n": false,
+  "p_holm": 1.0,
+  "holm_sig_05": false,
+  "primary": false
+ },
+ {
+  "comparison": "Qwen 524K fresh (80): method - BFLA",
+  "n": 80,
+  "diff": 4.4,
+  "ci_case": [
+   -1.0,
+   9.75
+  ],
+  "ci_cluster": [
+   -5.75,
+   17.75
+  ],
+  "scheme": "cluster (8 task types)",
+  "wins": 13,
+  "losses": 3,
+  "discordant": 16,
+  "p_sign": 0.021270751953125,
+  "note": "",
+  "ref_total": 58.1,
+  "margin": 2.9050000000000002,
+  "meets_margin": false,
+  "meets_margin_case_ci": true,
+  "smallest_rel_margin_met": 0.09896729776247848,
+  "small_n": false,
+  "p_holm": 0.38287353515625,
+  "holm_sig_05": false,
+  "primary": false
+ },
+ {
+  "comparison": "Qwen 524K fresh (80): BFLA - dense",
+  "n": 80,
+  "diff": -6.9,
+  "ci_case": [
+   -11.9,
+   -2.148750000000018
+  ],
+  "ci_cluster": [
+   -18.451249999999998,
+   1.0
+  ],
+  "scheme": "cluster (8 task types)",
+  "wins": 1,
+  "losses": 13,
+  "discordant": 14,
+  "p_sign": 0.0018310546875,
+  "note": "",
+  "ref_total": 65.0,
+  "margin": 3.25,
+  "meets_margin": false,
+  "meets_margin_case_ci": false,
+  "smallest_rel_margin_met": 0.2838653846153846,
+  "small_n": false,
+  "p_holm": 0.0347900390625,
+  "holm_sig_05": true,
+  "primary": false
+ },
+ {
+  "comparison": "Llama 128K fresh (100): method - dense",
+  "n": 100,
+  "diff": -3.0666666666666664,
+  "ci_case": [
+   -7.116666666666667,
+   0.3
+  ],
+  "ci_cluster": [
+   -8.6,
+   1.5
+  ],
+  "scheme": "cluster (10 task types)",
+  "wins": 3,
+  "losses": 9,
+  "discordant": 12,
+  "p_sign": 0.14599609375,
+  "note": "",
+  "ref_total": 64.01666666666667,
+  "margin": 3.2008333333333336,
+  "meets_margin": false,
+  "meets_margin_case_ci": false,
+  "smallest_rel_margin_met": 0.13434001562093204,
+  "small_n": false,
+  "p_holm": 1.0,
+  "holm_sig_05": false,
+  "primary": true
+ },
+ {
+  "comparison": "Inkling all (30): method - dense",
+  "n": 30,
+  "diff": 4.5038,
+  "ci_case": [
+   1.0659375,
+   8.3881875
+  ],
+  "ci_cluster": [
+   1.1345675000000002,
+   8.1465125
+  ],
+  "scheme": "stratified by benchmark (3)",
+  "wins": 8,
+  "losses": 2,
+  "discordant": 10,
+  "p_sign": 0.109375,
+  "note": "",
+  "ref_total": 15.9648,
+  "margin": 0.7982400000000001,
+  "meets_margin": true,
+  "meets_margin_case_ci": true,
+  "smallest_rel_margin_met": 0.0,
+  "small_n": false,
+  "p_holm": 1.0,
+  "holm_sig_05": false,
+  "primary": true
+ },
+ {
+  "comparison": "Inkling aa_lcr_v1.1 (10): method - dense",
+  "n": 10,
+  "diff": 2.0,
+  "ci_case": [
+   0.0,
+   5.0
+  ],
+  "ci_cluster": [
+   0.0,
+   5.0
+  ],
+  "scheme": "case-level (no cluster labels)",
+  "wins": 2,
+  "losses": 0,
+  "discordant": 2,
+  "p_sign": 0.5,
+  "note": "",
+  "ref_total": 6.0,
+  "margin": 0.30000000000000004,
+  "meets_margin": true,
+  "meets_margin_case_ci": true,
+  "smallest_rel_margin_met": 0.0,
+  "small_n": true,
+  "p_holm": 1.0,
+  "holm_sig_05": false,
+  "primary": false
+ },
+ {
+  "comparison": "Inkling longbench_v2 (10): method - dense",
+  "n": 10,
+  "diff": 0.0,
+  "ci_case": [
+   0.0,
+   0.0
+  ],
+  "ci_cluster": [
+   0.0,
+   0.0
+  ],
+  "scheme": "case-level (no cluster labels)",
+  "wins": 0,
+  "losses": 0,
+  "discordant": 0,
+  "p_sign": 1.0,
+  "note": "",
+  "ref_total": 6.0,
+  "margin": 0.30000000000000004,
+  "meets_margin": true,
+  "meets_margin_case_ci": true,
+  "smallest_rel_margin_met": 0.0,
+  "small_n": true,
+  "p_holm": 1.0,
+  "holm_sig_05": false,
+  "primary": false
+ },
+ {
+  "comparison": "Inkling mrcr_v2_8needle (10): method - dense",
+  "n": 10,
+  "diff": 2.5038,
+  "ci_case": [
+   0.12479500000000009,
+   5.045477499999998
+  ],
+  "ci_cluster": [
+   0.12479500000000009,
+   5.045477499999998
+  ],
+  "scheme": "case-level (no cluster labels)",
+  "wins": 6,
+  "losses": 2,
+  "discordant": 8,
+  "p_sign": 0.2890625,
+  "note": "",
+  "ref_total": 3.9648,
+  "margin": 0.19824,
+  "meets_margin": true,
+  "meets_margin_case_ci": true,
+  "smallest_rel_margin_met": 0.0,
+  "small_n": true,
+  "p_holm": 1.0,
+  "holm_sig_05": false,
+  "primary": false
+ }
+]

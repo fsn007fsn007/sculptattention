@@ -1,0 +1,7 @@
+prompt,case_id,prompt_tokens,rows_sampled,shares_sum_to_one
+p00,ruler_cwe_131072:d1000,90661,512,True
+p01,ruler_fwe_131072:d1000,119517,512,True
+p02,ruler_niah_multikey_2_131072:d1000,102264,512,True
+p03,ruler_niah_multikey_3_131072:d1000,98484,512,True
+p04,ruler_niah_multiquery_131072:d1000,129653,512,True
+p05,ruler_niah_multivalue_131072:d1000,130252,512,True

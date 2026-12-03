@@ -1,0 +1,65 @@
+benchmark,task,length,doc_id,prompt_sha16,dense_score,dense_prefill_s,sculptattention_v0.1_score,sculptattention_v0.1_prefill_s,sculptattention_v0.1_speedup,sculptattention_v0.1_density,dense_answer,sculptattention_v0.1_answer
+ruler,niah_multikey_2,131072,6,b5f84e3db4dfdb44,1.0,28.379,1.0,18.101,1.568,0.1964,The special magic number for motionless-report is: 7501270.,The special magic number for motionless-report is: 7501270.
+ruler,niah_multikey_2,131072,7,c96472d3de25cece,1.0,28.57,1.0,18.368,1.555,0.1966,The special magic number for square-broiler is 2048320.,The special magic number for square-broiler is 2048320.
+ruler,niah_multikey_2,131072,8,ae757f17b68ebc96,1.0,21.183,1.0,18.362,1.154,0.1964,The special magic number for ambiguous-crop mentioned in the provided text is 6331563.,The special magic number for ambiguous-crop mentioned in the provided text is 6331563.
+ruler,niah_multikey_2,131072,9,1c3af4e56ede2449,1.0,28.543,1.0,18.257,1.563,0.1962,The special magic number for towering-reverse mentioned in the provided text is 9447129.,The special magic number for towering-reverse mentioned in the provided text is 9447129.
+ruler,niah_multikey_2,131072,10,e8d6d2b17724949d,1.0,20.952,1.0,18.373,1.14,0.1964,The special magic number for upset-epithelium mentioned in the provided text is 7485446.,The special magic number for upset-epithelium mentioned in the provided text is 7485446.
+ruler,niah_multikey_2,131072,11,8395220d193b4d89,1.0,28.795,1.0,18.205,1.582,0.1962,The special magic number for combative-acceptance is 9903933.,The special magic number for combative-acceptance is 9903933.
+ruler,niah_multikey_3,131072,6,5bed9d50a324845d,1.0,28.415,1.0,18.053,1.574,0.1768,The special magic uuid for a57d22b2-0309-49f4-912d-6c6f8ff42d24 is: 46f37dbb-beec-4bd5-957a-3f754fb73a01.,The special magic uuid for a57d22b2-0309-49f4-912d-6c6f8ff42d24 is: 46f37dbb-beec-4bd5-957a-3f754fb73a01.
+ruler,niah_multikey_3,131072,7,338756fb421168ff,1.0,21.373,1.0,18.793,1.137,0.177,The special magic uuid for 53cf8406-9d52-4171-ac89-5c954c004079 is: 311ddd31-98a3-4975-a805-7c95ab15f06f.,311ddd31-98a3-4975-a805-7c95ab15f06f
+ruler,niah_multikey_3,131072,8,041b271df2c9bf5f,1.0,28.082,1.0,17.779,1.579,0.1786,The special magic uuid for a96000df-cac8-4a4e-8317-2706537155f8 is: 4b26f7a1-4f00-47ab-90e6-487effb7423e.,The special magic uuid for a96000df-cac8-4a4e-8317-2706537155f8 is: 4b26f7a1-4f00-47ab-90e6-487effb7423e.
+ruler,niah_multikey_3,131072,9,ae0025dc5c2a1945,1.0,28.764,1.0,18.599,1.547,0.1768,The special magic uuid for f52126a1-1275-47c9-85bc-328eb0ad25bf is: 243b43d8-62c9-4eff-af1b-0b30179ba9e4.,The special magic uuid for f52126a1-1275-47c9-85bc-328eb0ad25bf is: 243b43d8-62c9-4eff-af1b-0b30179ba9e4.
+ruler,niah_multikey_3,131072,10,7ef2ee8338559121,1.0,28.643,1.0,18.071,1.585,0.1772,The special magic uuid for 1d9c17ad-01fe-4603-8afe-95a24f92a6f6 is: 63524edb-6861-44e0-a561-78d4bf47d44a.,The special magic uuid for 1d9c17ad-01fe-4603-8afe-95a24f92a6f6 is: 63524edb-6861-44e0-a561-78d4bf47d44a.
+ruler,niah_multikey_3,131072,11,d622df008621ea76,1.0,28.174,1.0,17.775,1.585,0.1785,The special magic uuid for 06ce674d-f86f-451e-a676-c5a4c0264dc4 is: 78afc6ac-86a8-444c-b572-c15a2801acae.,The special magic uuid for 06ce674d-f86f-451e-a676-c5a4c0264dc4 is: 78afc6ac-86a8-444c-b572-c15a2801acae.
+ruler,niah_multiquery,131072,6,22b653f1f75aa4af,1.0,21.104,1.0,18.104,1.166,0.1677,"Based on the text provided, here are the special magic numbers: * **ancient-thermostat:** 8315831 * **round-activation:** 4305700 * **abaft-body:** 9722815 * **lazy-lay:** 8235969","Based on the text provided, here are the special magic numbers: * **ancient-thermostat:** 8315831 * **round-activation:** 4305700 * **abaft-body:** 9722815 * **lazy-lay:** 8235969"
+ruler,niah_multiquery,131072,7,37badafa2b33c503,1.0,21.077,1.0,18.047,1.168,0.1683,,
+ruler,niah_multiquery,131072,8,7b34657d5dfde8c4,1.0,21.243,1.0,18.469,1.15,0.1677,,
+ruler,niah_multiquery,131072,9,b7e8b0bb12edd6e6,1.0,28.755,1.0,18.419,1.561,0.1677,,
+ruler,niah_multiquery,131072,10,c674cfe41cacca85,1.0,21.05,1.0,18.074,1.165,0.1683,,
+ruler,niah_multiquery,131072,11,53cdff3317cc37bb,1.0,21.405,1.0,18.206,1.176,0.1677,,
+ruler,niah_multivalue,131072,6,8c4a44ea6da71446,1.0,21.565,1.0,17.887,1.206,0.1683,"Based on the text provided, here are the special magic numbers for mammoth-marten: 1. **8670955** 2. **6033115** 3. **6304573** 4. **3195773**","Based on the text provided, here are the special magic numbers for mammoth-marten: 1. **8670955** 2. **6033115** 3. **6304573** 4. **3195773**"
+ruler,niah_multivalue,131072,7,8a660b4140557900,1.0,21.138,1.0,18.011,1.174,0.1683,"Based on the text provided, here are the special magic numbers for different-burn: 1. **9874152** 2. **6075395** 3. **1131249** 4. **8351517**","Based on the text provided, here are the special magic numbers for different-burn: 1. **9874152** 2. **6075395** 3. **1131249** 4. **8351517**"
+ruler,niah_multivalue,131072,8,af12e5ebf8cc4025,1.0,21.066,1.0,18.63,1.131,0.1677,"Based on the text provided, the special magic numbers for **condemned-scam** are: 1. **5569244** 2. **3607983** 3. **5727085** 4. **2795765**","Based on the text provided, the special magic numbers for **condemned-scam** are: 1. **5569244** 2. **3607983** 3. **5727085** 4. **2795765**"
+ruler,niah_multivalue,131072,9,f865d1c7cf8249bb,1.0,21.252,1.0,18.248,1.165,0.1683,"Based on the text provided, here are the special magic numbers for dirty-stress: 1. **1162230** 2. **8175395** 3. **2876932** 4. **8412769**","Based on the text provided, here are the special magic numbers for dirty-stress: 1. **1162230** 2. **8175395** 3. **2876932** 4. **8412769**"
+ruler,niah_multivalue,131072,10,632e763ad6b659c2,1.0,21.078,1.0,17.963,1.173,0.1683,"Based on the text provided, the special magic numbers for utter-payoff are: 1. **6933742** 2. **2724590** 3. **7817881** 4. **5186414**","Based on the text provided, the special magic numbers for utter-payoff are: 1. **6933742** 2. **2724590** 3. **7817881** 4. **5186414**"
+ruler,niah_multivalue,131072,11,46210b2c45d0a184,1.0,21.48,1.0,18.001,1.193,0.1677,"Based on the text provided, here are the special magic numbers for modern-vulture: 1. **6573147** 2. **4009172** 3. **7907400** 4. **1415846**","Based on the text provided, here are the special magic numbers for modern-vulture: 1. **6573147** 2. **4009172** 3. **7907400** 4. **1415846**"
+ruler,niah_single_3,131072,6,d05a2b4ffc985965,1.0,21.063,1.0,17.996,1.17,0.1677,8cbfedb0-f264-4ccc-b9ac-1b1ea8e56e0c,8cbfedb0-f264-4ccc-b9ac-1b1ea8e56e0c
+ruler,niah_single_3,131072,7,54b4662398db306e,1.0,21.242,1.0,18.223,1.166,0.1683,abf3ad39-fec2-4bbe-a624-5bfa4fcca39a,abf3ad39-fec2-4bbe-a624-5bfa4fcca39a
+ruler,niah_single_3,131072,8,7d76afb73e15b2e6,1.0,28.556,1.0,17.865,1.598,0.1683,96a402f2-3ae8-4c93-8dcd-cd03969b6662,96a402f2-3ae8-4c93-8dcd-cd03969b6662
+ruler,niah_single_3,131072,9,fef23447049e9b0b,1.0,21.424,1.0,18.098,1.184,0.1683,474a493b-3ced-4f2d-839f-bc501223b513,474a493b-3ced-4f2d-839f-bc501223b513
+ruler,niah_single_3,131072,10,1b09929e48ca1af2,1.0,21.027,1.0,17.853,1.178,0.1677,e1e3db63-ef7d-4c76-b92d-a22b21df306f,e1e3db63-ef7d-4c76-b92d-a22b21df306f
+ruler,niah_single_3,131072,11,436c00d48fa69b2c,1.0,21.248,1.0,18.272,1.163,0.1683,6c6fa611-5ab3-4edf-ae59-5ed3a8b317fa,6c6fa611-5ab3-4edf-ae59-5ed3a8b317fa
+ruler,qa_hotpot,131072,6,7108e684ca7e29d6,1.0,28.479,1.0,17.884,1.592,0.1747,Eenasul Fateh,Eenasul Fateh
+ruler,qa_hotpot,131072,7,3712f99cad99950e,0.0,28.176,0.0,18.159,1.552,0.1769,"1,400","5,000"
+ruler,qa_hotpot,131072,8,23f136b0212bffa0,1.0,28.66,0.0,17.952,1.596,0.1738,Terry Richardson,Annie Morton
+ruler,qa_hotpot,131072,9,564fd22f4c4af749,1.0,28.45,1.0,17.874,1.592,0.1754,Yes,Yes
+ruler,qa_hotpot,131072,10,8ac7f397b766a1a5,1.0,27.663,1.0,17.303,1.599,0.1778,Kansas Song,Kansas Song
+ruler,qa_hotpot,131072,11,526ba73a4c485335,1.0,20.485,1.0,17.674,1.159,0.1769,David Weissman,David Weissman
+ruler,qa_squad,131072,6,7ead4d2c207a2ec6,0.0,29.246,0.0,17.603,1.661,0.1699,The Normans,The Normans
+ruler,qa_squad,131072,7,d7461e1eeda47b11,1.0,28.593,1.0,18.323,1.561,0.17,Catholicism,Catholicism
+ruler,qa_squad,131072,8,ad867866de96bf72,0.0,21.046,0.0,18.435,1.142,0.1689,Norseman,Norseman
+ruler,qa_squad,131072,9,9f04599133f30cf2,1.0,28.479,1.0,17.829,1.597,0.1712,9th century,9th century
+ruler,qa_squad,131072,10,d2b1b157e5d8162c,1.0,28.617,1.0,18.098,1.581,0.1689,911,911
+ruler,qa_squad,131072,11,30c2f109e1db0566,1.0,21.501,1.0,18.243,1.179,0.1687,King Charles III of West Francia,King Charles III of West Francia
+ruler,vt,131072,6,62d7034bd952cfe0,1.0,22.317,1.0,18.037,1.237,0.1669,VCXAD WZBUG QKCIR NYQXM OQGRH,VCXAD WZBUG QKCIR NYQXM OQGRH
+ruler,vt,131072,7,8c8989d30d211c9e,1.0,21.21,1.0,18.391,1.153,0.1669,JRMPG QLRXM HOBYZ HZRLH ZWCJJ,JRMPG QLRXM HOBYZ HZRLH ZWCJJ
+ruler,vt,131072,8,7155abe326a5a75b,1.0,21.294,1.0,18.101,1.176,0.1669,TRDCQ BUAJD XIKFU WJNHE XYZHW,TRDCQ BUAJD XIKFU WJNHE XYZHW
+ruler,vt,131072,9,02ebfff3a1375f15,1.0,21.219,1.0,18.959,1.119,0.1669,CGAWO XFBVX HKDYH MCXDL RTYKT,CGAWO XFBVX HKDYH MCXDL RTYKT
+ruler,vt,131072,10,4e26d4ec7dffb92c,1.0,21.349,1.0,17.851,1.196,0.1669,WLRQP AUGDO BTFFW IDXAW DDGER,WLRQP AUGDO BTFFW IDXAW DDGER
+ruler,vt,131072,11,2079602dfef04cee,1.0,21.624,1.0,18.407,1.175,0.1669,RHQAZ WLCSL XIDDQ PSJPH NLUCR,RHQAZ WLCSL XIDDQ PSJPH NLUCR
+ruler,niah_multikey_2,524288,2,d6d86f653d95018a,0.0,148.377,0.0,76.615,1.937,0.0981,The special magic number for brief-governor mentioned in the provided text is 1647701.,The special magic number for brief-governor is not mentioned in the provided text.
+ruler,niah_multikey_2,524288,3,df7255653fe4cff6,1.0,148.355,1.0,76.527,1.939,0.0981,The special magic number for sincere-equal mentioned in the provided text is 6298672.,The special magic number for sincere-equal mentioned in the provided text is 6298672.
+ruler,niah_multikey_3,524288,2,a37a2163fd2d4e1a,1.0,147.785,1.0,76.625,1.929,0.0921,The special magic uuid for dff12f2c-2d06-4ca1-a740-eded100b8f7b is: **d227cb51-ef4d-4fa0-95c0-994aead5d510**.,The special magic uuid for dff12f2c-2d06-4ca1-a740-eded100b8f7b is: **d227cb51-ef4d-4fa0-95c0-994aead5d510**.
+ruler,niah_multikey_3,524288,3,0efb221501cfd863,0.0,148.014,0.0,75.744,1.954,0.0921,The special magic uuid for 3df11fd6-444a-41b7-b402-71ba0c84a4c0 is: **7939fd3d-cb26-4d57-839c-89e23c819a71**.,The special magic uuid for 3df11fd6-444a-41b7-b402-71ba0c84a4c0 is: **80f470fb-7d1d-4325-ac33-7e5f105ce508**.
+ruler,niah_multiquery,524288,2,542989600daa6d18,1.0,141.073,1.0,76.12,1.853,0.0885,"Based on the text provided, here are the special magic numbers: * **hot-dramaturge:** 7117837 * **cuddly-party:** 1701771 * **aloof-filter:** 7003042 * **fabulous-square:** 5186414","Based on the text provided, here are the special magic numbers: * **hot-dramaturge:** 7117837 * **cuddly-party:** 1701771 * **aloof-filter:** 7003042 * **fabulous-square:** 5186414"
+ruler,niah_multiquery,524288,3,699ebfd1fd50285e,1.0,149.006,1.0,75.928,1.962,0.0885,,
+ruler,niah_multivalue,524288,2,d8f24dd307e7aee5,0.75,148.627,1.0,76.174,1.951,0.0885,"Based on the text provided, here are the special magic numbers for **nasty-course**: 1. **4185957** 2. **3597059** 3. **9164991**","Based on the text provided, the special magic numbers for **nasty-course** are: 1. **4185957** 2. **3597059** 3. **5977931** 4. **9164991**"
+ruler,niah_multivalue,524288,3,e5e6c170d8ec523e,1.0,141.231,1.0,75.793,1.863,0.0885,"Based on the text provided, here are the special magic numbers for **hurried-tensor**: 1. **8999183** 2. **1841248** 3. **9436429** 4. **1959074**","Based on the text provided, the special magic numbers for **hurried-tensor** are: 1. **8999183** 2. **1841248** 3. **9436429** 4. **1959074**"
+ruler,niah_single_3,524288,2,1e216cfa6fab6e6a,1.0,140.953,1.0,75.836,1.859,0.0885,a013ac6e-deda-4e16-9b3d-bd5ce9a1fa6f,a013ac6e-deda-4e16-9b3d-bd5ce9a1fa6f
+ruler,niah_single_3,524288,3,2392fc2723e8d66a,1.0,141.155,1.0,75.943,1.859,0.0885,The special magic uuid for stale-spaghetti mentioned in the provided text is **1ca35cfb-04fc-4d82-bd15-438552fbe43b**.,The special magic uuid for stale-spaghetti mentioned in the provided text is **1ca35cfb-04fc-4d82-bd15-438552fbe43b**.
+ruler,qa_hotpot,524288,2,a1dfe0b38c9b9d72,0.0,144.739,0.0,74.549,1.942,0.0911,The Divergent Series,The Divergent Series
+ruler,qa_hotpot,524288,3,7169be2eb2c8c80c,1.0,146.86,1.0,75.395,1.948,0.0908,No,No
+ruler,qa_squad,524288,2,f02a3afdb8567903,1.0,140.944,1.0,76.164,1.851,0.0903,"Denmark, Iceland and Norway","Denmark, Iceland and Norway"
+ruler,qa_squad,524288,3,041e766db934c936,1.0,148.454,1.0,76.129,1.95,0.0903,Rollo,Rollo
+ruler,vt,524288,2,f5decc44c5f6b296,1.0,141.048,1.0,75.8,1.861,0.0879,CGOEK RMAHH WBGGU PUFCF DGDBU,CGOEK RMAHH WBGGU PUFCF DGDBU
+ruler,vt,524288,3,975d60846b072f9e,1.0,140.881,1.0,75.64,1.863,0.0879,ATVOT ENLHZ LVZMK ICEKM RKTAC,ATVOT ENLHZ LVZMK ICEKM RKTAC
