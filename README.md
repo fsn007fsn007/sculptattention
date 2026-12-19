@@ -83,6 +83,10 @@ Not included: benchmark prompts or source texts (licences; `docs/BENCHMARK_LICEN
 produced the Qwen and Inkling numbers, and model weights. The code in `code/` is a clean reference implementation tested against dense
 attention and a float32 index-based reference; it was not re-run end to end on a real checkpoint for this release. See `GAPS.md`.
 
+## Integrations
+
+- **ExecuTorch CUDA backend (Muse-Glimmer-1.5-30B INT4, with and without dflash-2):** [`fsn007fsn007/sculptattention-executorch`](https://github.com/fsn007fsn007/sculptattention-executorch) — Triton op, ExecuTorch patch, prebuilt exports and measured time-to-first-token speed-ups against the published export (1.43x at 128K and 1.93x at 260K on an RTX 4090, 2.43x at 512K on an H100); quality at the default setting is not lossless on multi-needle retrieval, see its Limitations.
+
 ## Open experiments and contributions
 
 The author has limited compute. `OPEN_EXPERIMENTS.md` lists what remains to be done (powered non-inferiority runs, longer contexts, other
