@@ -86,6 +86,7 @@ attention and a float32 index-based reference; it was not re-run end to end on a
 ## Integrations
 
 - **ExecuTorch CUDA backend (Muse-Glimmer-1.5-30B INT4, with and without dflash-2):** [`fsn007fsn007/sculptattention-executorch`](https://github.com/fsn007fsn007/sculptattention-executorch) — Triton op, ExecuTorch patch, prebuilt exports and measured time-to-first-token speed-ups against the published export (1.43x at 128K and 1.93x at 260K on an RTX 4090, 2.43x at 512K and 3.51x at 1M on an H100); quality at the default setting is not lossless on multi-needle retrieval, see its Limitations.
+- **llama.cpp CUDA backend (Muse-Glimmer-1.5-30B GGUF, IQ2_M):** [`fsn007fsn007/sculptattention-llama.cpp`](https://github.com/fsn007fsn007/sculptattention-llama.cpp) — patch against upstream llama.cpp, opt-in with `LLAMA_SCULPT=1`; measured prefill speed-ups against dense on an RTX 4090 of 1.19x at 128K and 1.40x at 256K, outputs identical to dense on 5 needle prompts up to 98K.
 
 ## Open experiments and contributions
 
